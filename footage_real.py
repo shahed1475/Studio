@@ -72,7 +72,7 @@ def fetch_segment(cand: dict, dest, get=requests.get, run=subprocess.run, sleep=
     raw, out = dest.with_suffix(".dl"), dest.with_name(dest.stem + ".tmp.mp4")
     try:
         for attempt in range(4):  # Wikimedia rate-limits downloads (HTTP 429: the Antikythera film got none of its clips that way): wait the pause it asks for, then try again
-            r = get(cand["url"], headers=UA, stream=True, timeout=60)
+            r = get(cand["url"], headers={**UA, "Range": "bytes=0-"}, stream=True, timeout=60)  # 11 Nov 2026: Wikimedia answers a plain GET of a video with 429 (from the server and from the PC) but a Range request with 206 and the whole file
             if getattr(r, "status_code", 200) != 429 or attempt == 3:
                 break
             import footage
