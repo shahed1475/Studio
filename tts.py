@@ -33,6 +33,9 @@ VOICE_STYLES = {
                   # The service ends every line with silence after its last word: 0.83 s for this voice (29 Oct 2026: the last word ends at 4.66 s, the file runs to 5.52 s). With the
                   # renderer's own breath that was 1.1 to 1.2 s of no voice, no caption and a still picture before every line. Keep only this much after the last word.
                   "tail": 0.15},
+    # Warmer, softer styles for long-form storytelling (added 5 Nov 2026):
+    "soft": {"voice": "en-US-AndrewMultilingualNeural", "rate": "-5%", "pitch": "-2Hz"},  # warmer, softer, more intimate
+    "cinematic": {"voice": "en-US-AndrewMultilingualNeural", "rate": "+3%", "pitch": "+1Hz", "hook": {"rate": "+8%", "pitch": "+4Hz"}, "question": {"rate": "+5%", "pitch": "+3Hz"}, "payoff": {"rate": "+2%", "pitch": "+1Hz"}, "invite": {"rate": "+6%", "pitch": "+3Hz"}},
 }
 INVITE = re.compile(r"\bfollow\b|subscribe|next story", re.I)
 

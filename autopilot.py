@@ -28,6 +28,7 @@ LOG = config.ROOT / "logs" / "autopilot.log"
 JOB_FILE = config.ROOT / "job.pid"   # written by the dashboard while one of its jobs runs
 
 DEFAULTS = {
+    "mode": "free",              # "free" or "paid": controls model routing; persists across restarts,
     "enabled": False,            # master switch, off until the user turns it on
     "weekly": {"enabled": False, "short_from_long": 5},   # the owner's weekly programme (weekplan.py): films rotate mystery, case, person, trending; the 6th Short copies the winner. Off until the owner switches it on
     "pause_scheduling": False,   # the owner's switch (30 Oct 2026): True stops Autopilot from giving any video a slot or sending it to YouTube; everything before that goes on
