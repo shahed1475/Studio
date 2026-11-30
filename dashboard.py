@@ -1139,8 +1139,11 @@ class H(BaseHTTPRequestHandler):
             elif akey and akey.strip():
                 akey = __import__("anthropickey").check_format(akey)  # the same checks as /api/key/save (30 Nov 2026: this path skipped them)
                 _check_key_field(st, "anthropic_key", akey)
+                changed = st.get("anthropic_key") != akey
                 st["anthropic_key"] = akey
                 save_settings(st)
+                if changed:
+                    __import__("llm").anthropic_clear_state()
             if clear:
                 st.pop("openrouter_key", None)
                 save_settings(st)
@@ -1295,8 +1298,11 @@ class H(BaseHTTPRequestHandler):
                 raise ValueError("that does not look like an API key")
             st = load_settings()
             _check_key_field(st, field, value)
+            changed = st.get(field) != value
             st[field] = value
             save_settings(st)  # owner-only file; the key is never sent back to a browser
+            if which == "anthropic" and changed:
+                __import__("llm").anthropic_clear_state()  # the old key's status and model list say nothing about the new one
             if which == "openrouter" and __import__("tenantmode").is_tenant():
                 __import__("tenantmode").on_key_saved()
             return {"ok": True}

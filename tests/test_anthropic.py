@@ -94,6 +94,16 @@ def test_a_user_studio_never_gets_the_card_the_key_or_the_routes(monkeypatch):
             route(path, body)
 
 
+@pytest.mark.parametrize("path, body", [("/api/key/save", lambda k: {"which": "anthropic", "value": k}), ("/api/llm/config", lambda k: {"anthropic_key": k})])
+def test_a_new_key_forgets_the_old_keys_status_and_the_same_key_does_not(path, body):
+    route(path, body(KEY))
+    llm.anthropic_set_state("invalid_key", "old", models=[MODEL])
+    route(path, body(KEY))
+    assert llm.anthropic_state()["status"] == "invalid_key"
+    route(path, body(KEY[:-1] + "Z"))
+    assert llm.anthropic_state() == {} and anthropickey.summary(dashboard.load_settings())["label"] == "Not tested yet"
+
+
 # ---- the test button, the settings and removal ----
 def test_the_connection_test_keeps_only_claude_ids():
     got = anthropickey.test(KEY, list_models=lambda key: [MODEL, "claude-haiku-5-5", "other-model"])

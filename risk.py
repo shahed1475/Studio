@@ -364,6 +364,10 @@ def supply(now: dt.datetime | None = None) -> dict:
         return ind("supply", "Next documentary", "watch", "no documentary slot is set for the coming days", controls, "Add documentary publish times under Rules on the Autopilot page.")
     nxt = docs[0]
     what = f"Next documentary slot {nxt['us']} (US Eastern)"
+    if cfg.get("pause_scheduling") and nxt["status"] not in ("uploaded", "scheduled"):  # 30 Nov 2026: the row said "ready" while nothing could be posted
+        made = f"{nxt['title'] or 'a video'} is ready, but " if nxt["status"] == "ready" else ""
+        return ind("supply", "Next documentary", "watch", f"{what}: {made}scheduling is paused (pause_scheduling), so nothing is given a slot or sent to YouTube", controls,
+                   "Your switch: when you want videos posted again, set pause_scheduling to false in autopilot.json (or ask me to).")
     if nxt["status"] in ("uploaded", "scheduled", "ready"):
         return ind("supply", "Next documentary", "ok", f"{what}: {nxt['title'] or 'a video'} is {'on YouTube' if nxt['status'] == 'uploaded' else nxt['status']}", controls)
     if nxt["status"] == "later":

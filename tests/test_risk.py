@@ -175,6 +175,8 @@ def test_the_documentary_prompt_uses_the_topic_shape(monkeypatch):
 
 def test_next_documentary_row_follows_the_just_in_time_plan(monkeypatch):
     import autopilot
+    cfg = {**autopilot.DEFAULTS, "pause_scheduling": False}
+    monkeypatch.setattr(autopilot, "load_config", lambda: cfg)  # never the owner's autopilot.json: the pause there would change every row
     def view(status, at="2026-10-22T19:00:00Z", **kw):
         return {"rows": [{"format": "short", "status": "scheduled", "at": at, "us": "x", "title": ""}, {"format": "doc", "status": status, "at": at, "us": "Thu 22 Oct, 15:00",
                 "title": "A doc", "starts_us": "Wed 21 Oct, 03:00", **kw}]}
@@ -187,6 +189,11 @@ def test_next_documentary_row_follows_the_just_in_time_plan(monkeypatch):
     assert risk.supply(far - dt.timedelta(hours=20))["level"] == "act"  # under 30 hours away and still nothing: look now
     monkeypatch.setattr(autopilot, "plan_view", lambda now: {"rows": []})
     assert risk.supply(NOW)["level"] == "watch"
+    cfg["pause_scheduling"] = True  # a ready film cannot be posted while the owner's pause is on: the row must say so
+    for status, level in (("ready", "watch"), ("later", "watch"), ("scheduled", "ok"), ("uploaded", "ok")):
+        monkeypatch.setattr(autopilot, "plan_view", lambda now, s=status: view(s))
+        row = risk.supply(NOW)
+        assert row["level"] == level and ("scheduling is paused" in row["evidence"]) == (level == "watch"), status
 
 
 def test_the_rules_row_counts_the_catalog_and_watches_pages_that_changed_after_a_rule_was_verified(world, monkeypatch):
