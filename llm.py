@@ -24,7 +24,9 @@ SETTINGS_FILE = config.ROOT / "settings.json"
 PRICES_FILE = config.ROOT / "data" / "or_prices.json"
 ROLES = ("script", "review", "cheap")
 DEFAULTS = {"enabled": False, "models": {"script": "", "review": "", "cheap": ""}, "daily_budget_usd": 1.0, "max_output_tokens": 6000,
-            "free": False, "free_daily_limit": 900, "free_timeout_s": 120, "local_fallback": False, "ai_art": False, "free_art": False, "free_art_cap": 9000, "free_review": False}  # free: try OpenRouter free models first; local_fallback: ask the local Ollama model when no cloud model answers (slow, off by default)
+            "free": False, "free_daily_limit": 900, "free_timeout_s": 120, "local_fallback": False, "ai_art": False, "free_art": False, "free_art_cap": 9000, "free_review": False,
+            "anthropic_on": False, "anthropic_daily_usd": 1.0, "anthropic_models": {"script": "", "cheap": ""}}  # free: try OpenRouter free models first; local_fallback: ask the local Ollama model when no cloud model answers (slow, off by default)
+# anthropic_*: the owner's own Anthropic API key (30 Nov 2026): its own switch and daily cap, so Free Mode, `enabled` and the OpenRouter credit floor are untouched
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/._:+-]{1,99}$")
 UNKNOWN_PRICE = (10.0, 30.0)  # per million tokens: deliberately high, so an unknown model cannot slip past the cap
 
@@ -125,8 +127,9 @@ def load_config() -> dict:
     cfg = copy.deepcopy(DEFAULTS)
     if CONFIG_FILE.exists():
         raw = json.loads(CONFIG_FILE.read_text())
-        cfg.update({k: raw[k] for k in DEFAULTS if k != "models" and k in raw})  # every setting, including local_fallback and ai_art
+        cfg.update({k: raw[k] for k in DEFAULTS if k not in ("models", "anthropic_models") and k in raw})  # every setting, including local_fallback and ai_art
         cfg["models"].update({k: v for k, v in raw.get("models", {}).items() if k in ROLES})
+        cfg["anthropic_models"].update({k: v for k, v in (raw.get("anthropic_models") or {}).items() if k in ANTHROPIC_ROLES})
     return cfg
 
 
@@ -164,6 +167,24 @@ def validate_config(raw: dict) -> dict:
         elif k == "free_timeout_s":
             if isinstance(v, bool) or not isinstance(v, int) or not 10 <= v <= 600:
                 raise ValueError("a free model's timeout must be between 10 and 600 seconds")
+        elif k == "anthropic_on":
+            if not isinstance(v, bool):
+                raise ValueError("Claude must be on or off")
+        elif k == "anthropic_daily_usd":
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.05 <= v <= 50:
+                raise ValueError("the Claude daily cap must be between 0.05 and 50 dollars")
+        elif k == "anthropic_models":
+            if not isinstance(v, dict):
+                raise ValueError("Claude models must be a set of job names and model IDs")
+            listed = anthropic_listed()
+            for role, mid in v.items():
+                if role not in ANTHROPIC_ROLES:
+                    raise ValueError("Claude can write scripts and do small jobs only: the model that wrote a script never judges it, and reviews run at temperature 0, which Claude 5.5 models do not take")
+                mid = str(mid)
+                if mid and not ANTHROPIC_ID.match(mid):
+                    raise ValueError(f"'{mid[:60]}' is not a Claude model ID (they look like claude-sonnet-5-5)")
+                if mid and mid not in listed:
+                    raise ValueError(f"{mid} is not on your Anthropic account's model list: press Test connection first, then pick a model from the list")
         elif k == "models":
             if not isinstance(v, dict):
                 raise ValueError("models must be a set of job names and model IDs")
@@ -189,13 +210,22 @@ def api_key() -> str:
 
 
 def anthropic_key() -> str:
-    """A direct Anthropic key (for model ids that start with claude-), from ANTHROPIC_API_KEY or settings.json."""
+    """The owner's Anthropic API key (for model ids that start with claude-): the one saved in Settings wins over ANTHROPIC_API_KEY in .env, as for
+    OpenRouter (30 Nov 2026; before, .env won). Never in a user studio: each user runs on their own OpenRouter key."""
     import os
 
-    env = os.getenv("ANTHROPIC_API_KEY")
-    if env:
-        return env
-    return json.loads(SETTINGS_FILE.read_text()).get("anthropic_key", "") if SETTINGS_FILE.exists() else ""
+    try:
+        import tenantmode
+
+        if tenantmode.is_tenant():
+            return ""
+    except Exception:
+        pass
+    try:
+        saved = json.loads(SETTINGS_FILE.read_text()).get("anthropic_key", "") if SETTINGS_FILE.exists() else ""
+    except (OSError, ValueError):
+        saved = ""
+    return saved or os.getenv("ANTHROPIC_API_KEY", "")
 
 
 def is_claude(model: str) -> bool:
@@ -218,6 +248,11 @@ def _day(now: dt.datetime) -> str:
 
 def spent_today(now: dt.datetime | None = None) -> float:
     return float(_usage().get(_day(now or _now()), {}).get("usd", 0.0))
+
+
+def anthropic_spent_today(now: dt.datetime | None = None) -> float:
+    """What Anthropic's own API cost today (UTC); part of spent_today too."""
+    return float(_usage().get(_day(now or _now()), {}).get("anthropic_usd", 0.0))
 
 
 def _save_day(now: dt.datetime, mutate) -> None:
@@ -296,6 +331,8 @@ def record(now: dt.datetime, role: str, model: str, tin: int, tout: int, usd: fl
     def add(day):
         day["usd"] = round(day["usd"] + usd, 6)
         day["calls"] += 1
+        if is_claude(model):  # Anthropic's own API: counted in the day's total and also on its own, for the Claude cap
+            day["anthropic_usd"] = round(day.get("anthropic_usd", 0.0) + usd, 6)
         r = day["by_role"].setdefault(role, {"usd": 0.0, "calls": 0, "tokens_in": 0, "tokens_out": 0, "model": model})
         r.update(usd=round(r["usd"] + usd, 6), calls=r["calls"] + 1, tokens_in=r["tokens_in"] + tin, tokens_out=r["tokens_out"] + tout, model=model)
         if cached:
@@ -395,20 +432,213 @@ def parse_json(text: str) -> dict:
     raise ValueError("no JSON object in the reply")
 
 
-def _post_anthropic(payload: dict, key: str) -> dict:
-    """Anthropic's Messages API, with the answer reshaped like an OpenRouter reply so the rest of this module is unchanged."""
-    prompt = payload["messages"][0]["content"]
+# ---- Anthropic's own API (30 Nov 2026, the owner's approval): the official `anthropic` SDK, only from this module ----
+# The owner's key is saved in Settings (settings.json `anthropic_key`, write-only); `anthropic_on`, `anthropic_daily_usd` and `anthropic_models` in llm.json.
+# Claude does the writer's job and the small jobs only. Never a review: the model that wrote a script is never its judge, and the Claude 5.5 models refuse
+# `temperature` (the fact-checker runs at 0). Before 30 Nov the direct path sent `temperature`, which every current Claude model rejects with a 400.
+ANTHROPIC_ROLES = ("script", "cheap")
+ANTHROPIC_ID = re.compile(r"^claude-[a-z0-9][a-z0-9.-]{2,60}$")
+ANTHROPIC_EFFORT = {"script": "medium", "cheap": "low"}  # adaptive thinking is always on in the 5.5 models; effort is the only depth control
+ANTHROPIC_TIMEOUT = 240.0
+ANTHROPIC_RETRIES = 3  # the SDK retries 408, 409, 429 and 5xx (529 overloaded included) with exponential backoff and honours retry-after
+ANTHROPIC_MAX_TOKENS = 16000  # a reply cut off at the owner's limit is asked once more with twice the room, up to this
+ANTHROPIC_FALLBACK = frozenset({"claude-sonnet-5-5", "claude-opus-5-5"})  # server-side refusal fallback ("default" routing by refusal category)
+# $ per million tokens (input, output, cache read), Anthropic's first-party list prices checked 30 Nov 2026 (the claude-api reference of 3 Nov 2026).
+# A cache write costs 1.25 times the input price. Haiku 5.5's cache read is not published there: 0.1 times input, the rule for the others, is assumed.
+# Haiku 5.5 costs $0.50 / $2.50 beyond 100,000 prompt tokens. An unknown claude- model falls back to OpenRouter's list, then to UNKNOWN_PRICE.
+ANTHROPIC_PRICES = {"claude-opus-5-5": (4.0, 20.0, 0.20), "claude-sonnet-5-5": (2.0, 10.0, 0.10), "claude-haiku-5-5": (0.10, 0.50, 0.01)}
+ANTHROPIC_STATUS_FILE = config.ROOT / "data" / "anthropic_status.json"
+ANTHROPIC_LABELS = {"not_configured": "Not configured", "connected": "Connected", "failed": "Connection failed", "invalid_key": "Invalid API key",
+                    "rate_limited": "Rate limited", "unavailable": "Service unavailable", "no_credit": "No API credit"}
+
+
+class ClaudeRefused(RuntimeError):
+    """Claude declined the request (stop_reason "refusal"); the job goes to the usual models. `body` carries the usage, which may still be billed."""
+
+    def __init__(self, text: str, body: dict | None = None):
+        super().__init__(text)
+        self.body = body or {}
+
+
+class ClaudeCutOff(RuntimeError):
+    """The reply hit max_tokens before it finished. `body` carries the usage: the cut-off reply is billed."""
+
+    def __init__(self, text: str, body: dict | None = None):
+        super().__init__(text)
+        self.body = body or {}
+
+
+def _anthropic_client(key: str, timeout: float = ANTHROPIC_TIMEOUT, retries: int = ANTHROPIC_RETRIES):
+    import anthropic
+
+    return anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=retries)
+
+
+def anthropic_usd(model: str, tin: int, tout: int, cache_read: int = 0, cache_write: int = 0) -> float:
+    """What one call cost: `tin` is the uncached input, cache reads and writes are priced on their own."""
+    p = ANTHROPIC_PRICES.get(model)
+    if not p:
+        return _usd(model, tin + cache_read + cache_write, tout)
+    pin, pout, pread = p
+    if model == "claude-haiku-5-5" and tin + cache_read + cache_write > 100_000:
+        pin, pout, pread = 0.50, 2.50, 0.05
+    return (tin * pin + tout * pout + cache_read * pread + cache_write * pin * 1.25) / 1e6
+
+
+def anthropic_error(e) -> tuple[str, str]:
+    """(status, plain sentence) for any failure, with every key taken out. The status is one of ANTHROPIC_LABELS."""
+    import anthropic
+
+    said = scrub(getattr(e, "message", "") or str(e))[:200]
+    if isinstance(e, ClaudeRefused):
+        return "connected", f"Claude declined this request ({said}); the usual models do the job"
+    if isinstance(e, ClaudeCutOff):
+        return "connected", "Claude's reply was cut off at the length limit"
+    if isinstance(e, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
+        return "invalid_key", "Anthropic refused the key (wrong, disabled or deleted, or it lacks permission). Make a new one at console.anthropic.com > API keys."
+    if isinstance(e, anthropic.RateLimitError):
+        after = ""
+        try:
+            after = f" Anthropic asks to wait {int(float(e.response.headers.get('retry-after', '')))} s."
+        except (AttributeError, TypeError, ValueError):
+            pass
+        return "rate_limited", "Anthropic is limiting requests for this key right now (HTTP 429)." + after
+    if isinstance(e, (anthropic.APITimeoutError, anthropic.APIConnectionError)):
+        return "failed", f"Anthropic could not be reached ({type(e).__name__})."
+    if isinstance(e, anthropic.APIStatusError):
+        code = getattr(e, "status_code", 0) or 0
+        if code >= 500:
+            return "unavailable", f"Anthropic's service is unavailable or overloaded right now (HTTP {code}). The studio tries again later."
+        if "credit balance" in said.lower():
+            return "no_credit", "The Anthropic account has no API credit left. API use is billed separately from a Claude.ai plan: add credit at console.anthropic.com > Billing."
+        if code == 404:
+            return "failed", "Anthropic does not know that model on this account (HTTP 404). Press Test connection and pick a model from the list."
+        return "failed", f"Anthropic refused the request (HTTP {code}): {said}"
+    return "failed", f"{type(e).__name__}: {said}"
+
+
+def anthropic_state() -> dict:
+    try:
+        return json.loads(ANTHROPIC_STATUS_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def anthropic_set_state(status: str, detail: str, models: list | None = None) -> None:
+    """The last known status of the key (no key is ever stored here). `models` replaces the account's model list only when given."""
+    st = anthropic_state()
+    st.update(status=status, label=ANTHROPIC_LABELS.get(status, status), detail=scrub(detail)[:300], checked_at=_now().isoformat(timespec="seconds"))
+    if models is not None:
+        st["models"] = [m for m in models if ANTHROPIC_ID.match(m)][:60]
+    ANTHROPIC_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    filelock.write_atomic(ANTHROPIC_STATUS_FILE, json.dumps(st, indent=2))
+
+
+def anthropic_clear_state() -> None:
+    try:
+        ANTHROPIC_STATUS_FILE.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def anthropic_listed() -> list[str]:
+    """The model ids the account listed at the last successful test: only these can be chosen."""
+    return list(anthropic_state().get("models") or [])
+
+
+def anthropic_models(key: str, client=None) -> list[str]:
+    """The Models API (GET /v1/models): costs nothing, proves the key and lists what the account may use. Raises the SDK's errors."""
+    c = client or _anthropic_client(key, timeout=20.0, retries=1)
+    return [m.id for m in c.models.list(limit=100)]
+
+
+def anthropic_model(role: str, cfg: dict | None = None) -> str:
+    """The Claude model that does this job now, or "" (switch off, no key, no model chosen, or a job Claude never does)."""
+    cfg = cfg or load_config()
+    if not cfg.get("anthropic_on") or role not in ANTHROPIC_ROLES:
+        return ""
+    mid = (cfg.get("anthropic_models") or {}).get(role, "")
+    return mid if mid and anthropic_key() else ""
+
+
+def _anthropic_content(content):
+    """The prompt as Anthropic content: a string, or text blocks (the cached source article keeps its cache_control)."""
+    if isinstance(content, str):
+        return content
+    blocks = []
+    for b in content:
+        if b.get("type") != "text":
+            raise ValueError("only text is sent to Claude directly (pictures go to the vision models in config/models.json)")
+        blocks.append({k: v for k, v in b.items() if k in ("type", "text", "cache_control")})
+    return blocks
+
+
+def _post_anthropic(payload: dict, key: str, client=None) -> dict:
+    """One Messages API call, the answer reshaped like an OpenRouter reply (cost included) so the rest of this module is unchanged."""
+    content = _anthropic_content(payload["messages"][0]["content"])
     if payload.get("response_format"):
-        prompt += "\n\nReply with one JSON object and nothing else."
-    r = requests.post("https://api.anthropic.com/v1/messages", timeout=240,
-                      headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                      json={"model": payload["model"], "max_tokens": payload["max_tokens"], "temperature": payload.get("temperature", 0.7),
-                            "messages": [{"role": "user", "content": prompt}]})
-    r.raise_for_status()
-    b = r.json()
-    u = b.get("usage") or {}
-    text = "".join(c.get("text", "") for c in b.get("content", []) if c.get("type") == "text")
-    return {"choices": [{"message": {"content": text}}], "usage": {"prompt_tokens": u.get("input_tokens", 0), "completion_tokens": u.get("output_tokens", 0)}}
+        tail = "\n\nReply with one JSON object and nothing else."
+        content = content + tail if isinstance(content, str) else content + [{"type": "text", "text": tail}]
+    model = payload["model"]
+    c = client or _anthropic_client(key)
+    kw = {"model": model, "max_tokens": int(payload["max_tokens"]), "messages": [{"role": "user", "content": content}],
+          "output_config": {"effort": payload.get("_effort") or "medium"}}
+    if model in ANTHROPIC_FALLBACK:
+        msg = c.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw)
+    else:
+        msg = c.messages.create(**kw)
+    text = "".join(getattr(b, "text", "") for b in msg.content if getattr(b, "type", "") == "text")
+    u = msg.usage
+    tin, tout = int(getattr(u, "input_tokens", 0) or 0), int(getattr(u, "output_tokens", 0) or 0)
+    cread, cwrite = int(getattr(u, "cache_read_input_tokens", 0) or 0), int(getattr(u, "cache_creation_input_tokens", 0) or 0)
+    served = getattr(msg, "model", model) or model  # after a refusal fallback, the model that answered is the one billed
+    usd = anthropic_usd(served if served in ANTHROPIC_PRICES else model, tin, tout, cread, cwrite)
+    body = {"choices": [{"message": {"content": text}}], "model": served, "id": getattr(msg, "id", ""),
+            "usage": {"prompt_tokens": tin + cread + cwrite, "completion_tokens": tout, "cost": usd, "prompt_tokens_details": {"cached_tokens": cread}}}
+    if msg.stop_reason == "refusal":
+        cat = getattr(getattr(msg, "stop_details", None), "category", None)
+        raise ClaudeRefused(f"category {cat}" if cat else "no category given", body)
+    if msg.stop_reason == "max_tokens":
+        raise ClaudeCutOff("max_tokens", body)
+    return body
+
+
+def _ask_anthropic(model: str, prompt: str, role: str, cfg: dict, now: dt.datetime) -> dict | None:
+    """Claude does this job: a parsed JSON answer, or None so the job goes on to the usual models. Never raises."""
+    room = int(cfg["max_output_tokens"])
+    for _ in range(3):
+        try:
+            body = _post(_payload(model, prompt, room, role=role), anthropic_key())
+        except ClaudeCutOff as e:
+            if e.body:
+                _account(now, role, model, e.body)  # the cut-off reply is billed: it counts against the caps
+            if room >= ANTHROPIC_MAX_TOKENS:
+                _note(now, f"{role}: Claude {model}: the reply was cut off at {room} tokens")
+                return None
+            room = min(room * 2, ANTHROPIC_MAX_TOKENS)
+            continue
+        except Exception as e:  # network, HTTP, key, refusal: never stop the pipeline
+            if isinstance(e, ClaudeRefused) and e.body:
+                _account(now, role, model, e.body)
+            status, said = anthropic_error(e)
+            _note(now, f"{role}: Claude {model}: {said}")
+            if status != "connected":
+                anthropic_set_state(status, said)
+            return None
+        _account(now, role, model, body)
+        if anthropic_state().get("status") not in (None, "connected"):  # it works again: the card must not keep an old failure
+            anthropic_set_state("connected", f"Claude answered a {role} job.")
+        try:
+            out = parse_json(body["choices"][0]["message"]["content"])
+        except (ValueError, KeyError, IndexError, TypeError):
+            _note(now, f"{role}: Claude {model} did not answer in JSON")
+            return None
+        if role == "script":
+            _WRITERS.add(model)
+            if body.get("model") and body["model"] != model:
+                _WRITERS.add(body["model"])  # a refusal fallback served the text: that model wrote it too
+        return out
+    return None
 
 
 # ---- the owner's own OpenAI-compatible provider (17 Nov 2026): a FreeLLMAPI proxy on this PC, DeepSeek, GLM, anything that speaks /v1/chat/completions ----
@@ -709,7 +939,7 @@ def scrub(text) -> str:
         s = json.loads(SETTINGS_FILE.read_text()) if SETTINGS_FILE.exists() else {}
     except (OSError, ValueError):
         s = {}
-    for secret in (s.get("extra_llm_key"), s.get("openrouter_key"), gemini_key()):
+    for secret in (s.get("extra_llm_key"), s.get("openrouter_key"), gemini_key(), s.get("anthropic_key"), __import__("os").getenv("ANTHROPIC_API_KEY")):
         if secret:
             t = t.replace(secret, "***")
     return t
@@ -882,7 +1112,7 @@ def _content(model: str, prompt: str):
     stable, mark, rest = prompt.partition(CACHE_MARK)
     if not mark:
         return prompt
-    if model.startswith("anthropic/") and len(stable) >= CACHE_MIN_CHARS and rest.strip():
+    if (model.startswith("anthropic/") or is_claude(model)) and len(stable) >= CACHE_MIN_CHARS and rest.strip():  # OpenRouter and Anthropic take the same block shape
         return [{"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": rest}]
     return stable + rest
 
@@ -891,6 +1121,8 @@ def _payload(model: str, prompt: str, max_tokens: int, json_mode: bool = True, r
     p = {"model": model, "messages": [{"role": "user", "content": _content(model, prompt)}], "max_tokens": max_tokens, "temperature": TEMPERATURE.get(role, 0.7), "usage": {"include": True}}
     if json_mode:  # some free models reject JSON mode: they are asked again without it
         p["response_format"] = {"type": "json_object"}
+    if is_claude(model):  # read only by _post_anthropic; a claude- id never goes to OpenRouter
+        p["_effort"] = ANTHROPIC_EFFORT.get(role, "medium")
     return p
 
 
@@ -1352,6 +1584,14 @@ def chat(prompt: str, role: str = "cheap", fallback=None, now: dt.datetime | Non
     if role == "review":
         LAST_REVIEW.clear()
         LAST_REVIEW["mode"] = "paid"
+    amodel = anthropic_model(role, cfg)  # the owner's Anthropic key: its own switch and cap, before the paid OpenRouter models and the free ones
+    if amodel:
+        if anthropic_spent_today(now) >= cfg["anthropic_daily_usd"] or spent_today(now) >= cfg["daily_budget_usd"]:
+            _note(now, f"{role}: the Claude daily cap (${cfg['anthropic_daily_usd']:.2f}) or the studio's daily cap is reached; the usual models do this job")
+        else:
+            got = _ask_anthropic(amodel, prompt, role, cfg, now)
+            if got is not None:
+                return got
     if model and is_claude(model):
         key = anthropic_key()
     if cfg["enabled"] and key and model:

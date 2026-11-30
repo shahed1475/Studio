@@ -156,7 +156,28 @@ def daily_spend(days: int = 7) -> float:
     return sum(v.get("usd", 0.0) for _, v in last) / max(len(last), 1)
 
 
+def claude_spend() -> str:
+    """Claude on the owner's Anthropic key is paid even in free mode, and its balance cannot be read: the money row says so. "" while it is off."""
+    import llm
+
+    cfg = llm.load_config()
+    if not llm.anthropic_model("script", cfg) and not llm.anthropic_model("cheap", cfg):
+        return ""
+    return (f"Claude (your Anthropic key) is on and paid: ${llm.anthropic_spent_today():.2f} of its ${cfg['anthropic_daily_usd']:.2f} daily cap spent today (UTC); "
+            "the studio cannot read the Anthropic balance")
+
+
 def money(left: float | None, avg: float) -> dict:
+    """The OpenRouter money row, with Claude's own spend added while Claude is on."""
+    row, claude = _openrouter_money(left, avg), claude_spend()
+    if claude:
+        row["evidence"] = row["evidence"].replace("nothing is being spent: the studio runs on free models and free pictures",
+                                                  "OpenRouter spends nothing") + f"; {claude}"
+        row["controls"] += "; Claude has its own daily cap, and the studio's daily cap applies to it too"
+    return row
+
+
+def _openrouter_money(left: float | None, avg: float) -> dict:
     if left is None:
         return ind("money", "Running out of money", "watch", "the account balance could not be read", "daily dollar cap, free-model fallback, AI drawing and paid models switch off by themselves when credit is low")
     import llm

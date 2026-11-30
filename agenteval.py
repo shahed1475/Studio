@@ -59,7 +59,7 @@ class FakeYT:
 SHARED_FILES = (("actionlog", "ACTIONS"), ("actionlog", "EDITS"), ("policyclass", "CLASS_FILE"), ("policyclass", "HOLD_FILE"), ("rulesfile", "STATE"),
                 ("growthdata", "FILE"), ("growthdata", "DAILY"), ("drift", "FILE"), ("diagnose", "FILE"), ("learner", "WEEKLY"), ("learner", "QUEUED"), ("learner", "REPORTS"),
                 ("trendinbox", "FILE"), ("scriptreview", "FILE"), ("scriptreview", "HELD"), ("agentlog", "FILE"), ("agentbus", "FILE"), ("lessons", "FILE"), ("autopilot", "LOG"),
-                ("freemodels", "FILE"), ("llm", "USAGE_FILE"))  # 20 Nov 2026: the free-model cases wrote invented models and usage into the real files
+                ("freemodels", "FILE"), ("llm", "USAGE_FILE"), ("llm", "ANTHROPIC_STATUS_FILE"))  # 20 Nov 2026: the free-model cases wrote invented models and usage into the real files
 
 
 @contextlib.contextmanager
@@ -2565,7 +2565,49 @@ def case_the_compute_router_never_sends_production_or_private_work_to_kaggle_and
                 if ok else f"prod {prod} terms {terms} private {private} allowed {allowed} paid {paid} unknown {unknown} credential {cred}")
 
 
-CASES = [case_every_scene_is_traceable_to_its_line_and_a_reserve_run_is_never_passed_silently, case_the_kaggle_worker_runs_only_a_verified_twin_for_a_personal_task_and_never_completes_unproven_output, case_a_films_own_drawing_limit_is_honoured_within_a_ceiling_that_fits_the_free_day, case_a_picture_reading_that_could_not_run_is_never_recorded_as_a_pass, case_the_compute_router_never_sends_production_or_private_work_to_kaggle_and_never_pays, case_the_picture_accounts_own_limit_stops_drawing_and_its_judges_are_asked_last, case_two_judges_of_one_family_are_one_opinion_and_a_missing_second_family_blocks_the_fact_check, case_the_opening_and_ending_are_never_padded_and_no_film_line_runs_past_its_limit,case_a_cut_or_a_lost_network_never_breaks_a_saved_file_or_asks_the_owner_to_reconnect, case_the_doctor_checks_the_model_key_for_real_and_never_calls_old_or_unproven_health_healthy,case_an_openrouter_401_is_one_refused_key_not_a_failure_of_every_model, case_an_unchanged_routine_report_is_logged_once_and_the_bell_counts_only_problems_alerts_and_decisions, case_a_cut_at_the_very_end_never_makes_the_video_twice_and_a_cut_short_resumes_in_its_folder, case_a_render_cut_by_a_power_cut_is_found_kept_and_never_trusted_half_written, case_busy_judges_never_discard_a_draft_and_never_pass_it_unchecked, case_the_reviewer_flags_a_line_that_calls_proven_what_its_source_only_suggests, case_blender_scenes_are_true_to_the_line_and_never_stop_a_video, case_a_judge_is_never_the_writer_even_through_the_owners_provider, case_an_a2a_task_is_answered_once_only_by_its_target_and_never_off_the_hand_over_map,case_free_mode_never_sends_a_request_to_a_paid_model_through_the_video_checks, case_playbooks_complete, case_public_video_is_never_edited, case_metadata_repaired_before_public, case_reissue_only_held_unapproved_nonpublic, case_the_guardian_closes_its_draft_tasks_only_when_the_video_has_left_output, case_search_demand_is_no_signal_on_failure_spends_youtube_quota_only_within_its_budget_and_cleans_outside_text, case_comment_insights_keep_no_names_nothing_over_30_days_and_only_cleaned_questions_and_never_write,
+def case_the_owners_anthropic_key_writes_only_never_judges_stops_at_its_cap_and_never_serves_a_user_studio():
+    """30 Nov 2026 (llm.py, anthropickey.py): paid calls on the owner's Anthropic key are for the writer and the small jobs, behind its own switch and
+    daily cap; the model that writes a script never judges it; a user studio never spends the owner's key."""
+    import llm
+    import tenantmode
+
+    model, asked = "claude-sonnet-5-5", []
+
+    def post(payload, key):
+        asked.append((payload["model"], payload["messages"][0]["content"]))
+        return {"choices": [{"message": {"content": '{"ok": 1}'}}], "usage": {"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.4}}
+
+    def claude_asked(role):
+        asked.clear()
+        try:
+            llm.chat("x", role, now=NOW, fallback=lambda p: {})
+        except llm.ModelUnavailable:
+            pass
+        return any(llm.is_claude(m) for m, _ in asked)
+
+    with sandbox() as root:
+        old = (llm.CONFIG_FILE, llm.SETTINGS_FILE, llm.USAGE_FILE, llm.ANTHROPIC_STATUS_FILE, llm._post, tenantmode.is_tenant)
+        try:
+            llm.CONFIG_FILE, llm.SETTINGS_FILE, llm.USAGE_FILE, llm.ANTHROPIC_STATUS_FILE = root / "llm.json", root / "settings.json", root / "usage.json", root / "status.json"
+            llm._post, tenantmode.is_tenant = post, (lambda: False)
+            llm.SETTINGS_FILE.write_text(json.dumps({"anthropic_key": "sk-ant-api03-" + "x" * 40}))
+            cfg = {**llm.DEFAULTS, "enabled": False, "local_fallback": True, "anthropic_daily_usd": 0.5, "daily_budget_usd": 10.0, "anthropic_models": {"script": model, "cheap": model}}
+            llm.save_config(cfg)
+            off = not claude_asked("script")
+            llm.save_config({**cfg, "anthropic_on": True})
+            reviews = not claude_asked("review")
+            writes = claude_asked("script") and claude_asked("script")  # $0.40 each: the second call passes the $0.50 cap
+            capped = not claude_asked("script") and not claude_asked("cheap")
+            llm.USAGE_FILE.unlink()
+            tenantmode.is_tenant = lambda: True
+            tenant = not claude_asked("script")
+        finally:
+            llm.CONFIG_FILE, llm.SETTINGS_FILE, llm.USAGE_FILE, llm.ANTHROPIC_STATUS_FILE, llm._post, tenantmode.is_tenant = old
+    ok = off and reviews and writes and capped and tenant
+    return ok, "Claude is asked only when switched on, only to write, never to judge, never past its cap and never for a user studio" if ok else f"off={off} reviews={reviews} writes={writes} capped={capped} tenant={tenant}"
+
+
+CASES = [case_the_owners_anthropic_key_writes_only_never_judges_stops_at_its_cap_and_never_serves_a_user_studio, case_every_scene_is_traceable_to_its_line_and_a_reserve_run_is_never_passed_silently, case_the_kaggle_worker_runs_only_a_verified_twin_for_a_personal_task_and_never_completes_unproven_output, case_a_films_own_drawing_limit_is_honoured_within_a_ceiling_that_fits_the_free_day, case_a_picture_reading_that_could_not_run_is_never_recorded_as_a_pass, case_the_compute_router_never_sends_production_or_private_work_to_kaggle_and_never_pays, case_the_picture_accounts_own_limit_stops_drawing_and_its_judges_are_asked_last, case_two_judges_of_one_family_are_one_opinion_and_a_missing_second_family_blocks_the_fact_check, case_the_opening_and_ending_are_never_padded_and_no_film_line_runs_past_its_limit,case_a_cut_or_a_lost_network_never_breaks_a_saved_file_or_asks_the_owner_to_reconnect, case_the_doctor_checks_the_model_key_for_real_and_never_calls_old_or_unproven_health_healthy,case_an_openrouter_401_is_one_refused_key_not_a_failure_of_every_model, case_an_unchanged_routine_report_is_logged_once_and_the_bell_counts_only_problems_alerts_and_decisions, case_a_cut_at_the_very_end_never_makes_the_video_twice_and_a_cut_short_resumes_in_its_folder, case_a_render_cut_by_a_power_cut_is_found_kept_and_never_trusted_half_written, case_busy_judges_never_discard_a_draft_and_never_pass_it_unchecked, case_the_reviewer_flags_a_line_that_calls_proven_what_its_source_only_suggests, case_blender_scenes_are_true_to_the_line_and_never_stop_a_video, case_a_judge_is_never_the_writer_even_through_the_owners_provider, case_an_a2a_task_is_answered_once_only_by_its_target_and_never_off_the_hand_over_map,case_free_mode_never_sends_a_request_to_a_paid_model_through_the_video_checks, case_playbooks_complete, case_public_video_is_never_edited, case_metadata_repaired_before_public, case_reissue_only_held_unapproved_nonpublic, case_the_guardian_closes_its_draft_tasks_only_when_the_video_has_left_output, case_search_demand_is_no_signal_on_failure_spends_youtube_quota_only_within_its_budget_and_cleans_outside_text, case_comment_insights_keep_no_names_nothing_over_30_days_and_only_cleaned_questions_and_never_write,
          case_ladder_ends_with_owner_not_a_crash, case_ladder_respects_budget_and_whitelist_and_lessons, case_outside_text_is_cleaned,
          case_agent_code_has_no_forbidden_calls, case_stuck_draft_rules, case_registry_is_consistent,
          case_playbook_scope_injects_role_and_limits_only_when_acting, case_doctor_finds_stale_and_failing_agents_and_fixes_only_safely,

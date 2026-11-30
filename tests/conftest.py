@@ -17,8 +17,9 @@ def _session_safety_net(tmp_path_factory):
     import llm
 
     net = tmp_path_factory.mktemp("safety_net")
-    saved = [(freemodels, "FILE", freemodels.FILE), (llm, "USAGE_FILE", llm.USAGE_FILE)]
+    saved = [(freemodels, "FILE", freemodels.FILE), (llm, "USAGE_FILE", llm.USAGE_FILE), (llm, "ANTHROPIC_STATUS_FILE", llm.ANTHROPIC_STATUS_FILE)]
     freemodels.FILE, llm.USAGE_FILE = net / "free_models.json", net / "llm_usage.json"
+    llm.ANTHROPIC_STATUS_FILE = net / "anthropic_status.json"
     yield
     llm.settle(30)
     for m, attr, old in saved:

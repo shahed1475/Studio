@@ -15,6 +15,7 @@ def test_no_module_calls_a_model_host_except_llm_py():
         text = p.read_text()
         assert "api.anthropic.com" not in text, p.name
         assert "chat/completions" not in text, p.name
+        assert not re.search(r"^\s*(import anthropic\b|from anthropic\b)|__import__\(.anthropic.\)", text, re.M), p.name  # the SDK is used by llm.py only
         assert "api.openai.com" not in text and "generativelanguage.googleapis.com" not in text, p.name
 
 

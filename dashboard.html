@@ -124,7 +124,7 @@ textarea.code{font-family:"Geist Mono",ui-monospace,monospace;font-size:12.5px}
 .fld input[type=number]{width:100%}
 .slotrow select{width:auto;min-width:170px}
 .slotrow input{width:auto}
-.slotrow select,.fld input[type=number],.slotrow input{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;font:inherit}
+.slotrow select,.fld select,.fld input[type=number],.slotrow input{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;font:inherit}
 .tick{display:flex;gap:10px;align-items:center}.tick input{width:18px;height:18px;accent-color:var(--accent)}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .topt{background:var(--sunken);border:2px solid var(--line);border-radius:var(--r);padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:6px;align-items:stretch;font-weight:600;color:var(--ink2)}
@@ -1394,6 +1394,7 @@ async function settings(m){
     <p class="sub">Gives the fact-checker and reviewer Google's Gemini models when OpenRouter's free models are busy. Make a free key at <a target="_blank" rel="noopener" href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>, in a <b>new</b> Google Cloud project: the free limits are per project, so a key from the project your other Google tools use adds nothing. Only public text (scripts and source articles) is ever sent. ${S.settings.gemini_key==="saved"?"A key is saved and hidden.":S.settings.gemini_key==="env"?"A key is set in the server's .env file (it is used; a key saved here would be used only if that one is removed).":"No key saved yet."}</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="grow"><label for="gmk" style="position:absolute;left:-9999px">Gemini API key</label><input id="gmk" type="password" autocomplete="new-password" spellcheck="false" placeholder="AQ.… or AIza…" oninput="editing=true"></div><button class="btn" onclick="saveGmk()">Save key</button><button class="btn" onclick="geminiAct('test',this)"${S.settings.gemini_key==="saved"?"":" disabled"}>Test it</button><button class="btn" onclick="geminiAct('remove',this)"${S.settings.gemini_key==="saved"?"":" disabled"}>Remove</button></div>
     <p class="sub" id="gmres" role="status" aria-live="polite"></p></div>
+  ${L&&L.anthropic?anthropicCard(L.anthropic):""}
   ${xllmCard()}
   ${alertsCard()}
   <div class="panel pad stack" style="margin-top:16px"><h2>Picture and footage libraries</h2>
@@ -1441,7 +1442,35 @@ async function saveXllm(){const v=id=>document.getElementById(id);try{await api(
 async function testXllm(){const b=document.getElementById("xltb"),o=document.getElementById("xlout");b.disabled=true;o.textContent="Reading the provider's model list, then asking one writer and one judge a small question...";try{const r=await api("/api/extra-llm/test",{}),line=x=>(x.ok?"\u2713 ":"\u2717 ")+(x.role?(x.role==="review"?"judge":"writer")+" \u00b7 ":"")+(x.model?x.model+": ":"")+x.detail+(x.seconds!=null?" ("+x.seconds+" s)":"");o.textContent=r.rows&&r.rows.length?r.rows.map(line).join("\n"):line(r)}catch(e){o.textContent="The test could not run: "+(e.message||e)}b.disabled=false}
 async function saveKey(which,id){const el=document.getElementById(id),v=el.value.trim();if(!v)return toast("Paste a key first");await api("/api/key/save",{which,value:v});el.value="";editing=false;toast("Key saved and hidden");render(true)}
 async function llmClearKey(){if(!confirm("Remove the saved OpenRouter key? OpenRouter will be turned off."))return;await api("/api/llm/config",{enabled:false,clear_key:true});editing=false;toast("Key removed");render(true)}
-async function llmClearAKey(){if(!confirm("Remove the saved Claude key?"))return;await api("/api/llm/config",{clear_anthropic_key:true});editing=false;toast("Key removed");render(true)}
+function anthropicCard(A){/* the owner's Anthropic API key (anthropickey.py): the key is typed here once and never comes back; status, switch, models, cap */
+  const cls={connected:"ok",not_configured:"mute",rate_limited:"warn",unavailable:"warn",invalid_key:"bad",failed:"bad",no_credit:"bad"}[A.status]||"mute";
+  const keyTxt=A.key==="saved"?"A key is saved and hidden.":A.key==="env"?"A key is set in the server's .env file (a key saved here would replace it).":"No key saved yet.";
+  const jobs={script:"Writer (scripts)",cheap:"Helper (titles, tags, small jobs)"};
+  const opts=r=>`<option value="">Not Claude (the usual models)</option>`+A.available.map(m=>`<option value="${esc(m)}"${A.models[r]===m?" selected":""}>${esc(m)}${A.prices[m]?` ($${A.prices[m][0]} in, $${A.prices[m][1]} out per million tokens)`:""}</option>`).join("");
+  return `<div class="panel pad stack" style="margin-top:16px" id="anthropickey"><h2>AI providers: Anthropic Claude</h2>
+    <p class="sub">Your own Anthropic API key. Claude can write the scripts and do the small jobs; the fact-checker and reviewer stay on other models, because the model that wrote a script never judges it. API use is billed by Anthropic, separately from any Claude.ai plan: buy credit and set a monthly spend limit at <a target="_blank" rel="noopener" href="https://console.anthropic.com/settings/billing">console.anthropic.com</a>. ${keyTxt}</p>
+    <div>Status: ${badge(A.label,cls)} ${A.checked_at?`<span class="mute">checked ${esc(A.checked_at.replace("T"," "))}</span>`:""}${A.detail?`<div class="help">${esc(A.detail)}</div>`:""}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="grow"><label for="ank" style="position:absolute;left:-9999px">Anthropic API key</label><input id="ank" type="password" autocomplete="new-password" spellcheck="false" placeholder="${A.key==="saved"?"Saved and hidden. Paste a new key to replace it":"sk-ant-api03-…"}" oninput="editing=true"></div><button class="btn quiet" type="button" aria-pressed="false" onclick="ankShow(this)">Show</button><button class="btn" onclick="saveAnk()">Save key</button><button class="btn" onclick="anthropicAct('test',this)"${A.key?"":" disabled"}>Test connection</button><button class="btn" onclick="anthropicAct('remove',this)"${A.key==="saved"?"":" disabled"}>Remove</button></div>
+    <p class="sub" id="anres" role="status" aria-live="polite"></p>
+    <label class="tick"><input type="checkbox" id="an_on" ${A.on?"checked":""} ${A.key?"":"disabled"} onchange="editing=true"> Use Claude for the jobs below (off: every job runs exactly as before)</label>
+    <div class="fld">${A.roles.map(r=>`<div><label for="an_${r}">${jobs[r]||esc(r)}</label><select id="an_${r}" style="width:100%" onchange="editing=true"${A.available.length?"":" disabled"}>${opts(r)}</select></div>`).join("")}</div>
+    ${A.available.length?"":`<div class="help">Press Test connection: the list then shows only the models your account can use.</div>`}
+    <div class="fld"><div><label for="an_cap">Claude daily cap (US dollars)</label><input id="an_cap" type="number" min="0.05" max="50" step="0.05" value="${A.cap}" oninput="editing=true"><div class="help">Spent on Claude today: <b class="mono">${usd(A.spent_today)}</b>. At this cap (or the studio's daily cap) jobs go to the usual models until tomorrow (UTC). Anthropic does not let the studio read your balance, so this cap and your Console spend limit are the guard.</div></div></div>
+    <div><button class="btn" onclick="saveAnthropic()">Save Claude settings</button></div></div>`}
+function ankShow(btn){/* show or hide only what is being typed; a saved key is never sent back to the page */
+  const el=document.getElementById("ank"),show=el.type==="password";el.type=show?"text":"password";btn.textContent=show?"Hide":"Show";btn.setAttribute("aria-pressed",String(show))}
+async function saveAnk(){const el=document.getElementById("ank"),v=el.value.trim();if(!v)return toast("Paste a key first");try{await api("/api/key/save",{which:"anthropic",value:v})}catch(e){return}el.value="";el.type="password";editing=false;toast("Key saved and hidden. Press Test connection");render(true)}
+let anArmed=0;
+async function anthropicAct(act,btn){/* a free read-only test, or removal after a second click within 4 s (no browser dialog) */
+  const out=document.getElementById("anres");
+  if(act==="remove"&&Date.now()-anArmed>4000){anArmed=Date.now();btn.textContent="Click again to remove";setTimeout(()=>{if(btn.isConnected)btn.textContent="Remove"},4000);return}
+  btn.disabled=true;out.textContent=act==="test"?"Asking Anthropic for the model list (free, read only)…":"Removing…";
+  try{const r=await api("/api/anthropic/"+act,{});out.textContent=(r.ok?"✓ ":"✗ ")+(r.label?r.label+": ":"")+(r.detail||"")}catch(e){out.textContent="✗ "+(e.message||e)}
+  btn.disabled=false;anArmed=0;editing=false;render(true)}
+async function saveAnthropic(){const v=id=>document.getElementById(id),models={};
+  for(const r of ["script","cheap"]){const s=v("an_"+r);if(s&&!s.disabled)models[r]=s.value}
+  const body={anthropic_on:v("an_on").checked,anthropic_daily_usd:Number(v("an_cap").value)};if(Object.keys(models).length)body.anthropic_models=models;
+  try{await api("/api/anthropic/config",body)}catch(e){return}editing=false;toast("Claude settings saved");render(true)}
 async function llmTest(role){const el=document.getElementById("t_"+role);el.textContent="Testing...";try{const r=await api("/api/llm/test",{role});el.innerHTML=r.ok?`Works. ${r.seconds} s, cost ${usd(r.usd)}`:`<span style="color:var(--bad)">${esc(r.error)}</span>`}catch(e){el.textContent=""}}
 async function saveYtk(){const v=document.getElementById("ytk").value;if(!v.trim())return toast("Paste a key first");await api("/api/key/save",{which:"youtube",value:v});document.getElementById("ytk").value="";editing=false;toast("Key saved and hidden");refresh(true)}
 async function savePxb(){const v=document.getElementById("pxb").value;if(!v.trim())return toast("Paste a key first");await api("/api/key/save",{which:"pixabay",value:v});document.getElementById("pxb").value="";editing=false;toast("Key saved and hidden");refresh(true)}

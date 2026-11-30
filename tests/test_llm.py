@@ -174,18 +174,38 @@ def test_env_file_is_read_without_overriding_real_environment(tmp_path, monkeypa
     config.load_env(tmp_path / "missing")            # no file: no error
 
 
-def test_claude_ids_go_to_anthropic_and_come_back_openrouter_shaped(monkeypatch):
-    sent = {}
+class _FakeClaude:
+    """Stands in for anthropic.Anthropic: records what was sent, never touches the network."""
 
-    class R:
-        def raise_for_status(self): pass
-        def json(self): return {"content": [{"type": "text", "text": '{"ok": 1}'}], "usage": {"input_tokens": 12, "output_tokens": 5}}
+    def __init__(self, sent, stop="end_turn", text='{"ok": 1}'):
+        from types import SimpleNamespace as NS
 
-    monkeypatch.setattr(llm.requests, "post", lambda url, **kw: sent.update(url=url, **kw) or R())
-    body = llm._post({"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 50, "response_format": {"type": "json_object"}}, "sk-ant-test")
-    assert sent["url"] == "https://api.anthropic.com/v1/messages" and sent["headers"]["x-api-key"] == "sk-ant-test"
-    assert "JSON" in sent["json"]["messages"][0]["content"]
-    assert body["choices"][0]["message"]["content"] == '{"ok": 1}' and body["usage"] == {"prompt_tokens": 12, "completion_tokens": 5}
+        def create(**kw):
+            sent.update(kw)
+            return NS(stop_reason=stop, stop_details=None, model=kw["model"], id="msg_1", content=[NS(type="thinking", thinking=""), NS(type="text", text=text)],
+                      usage=NS(input_tokens=12, output_tokens=5, cache_read_input_tokens=0, cache_creation_input_tokens=0))
+
+        self.messages = NS(create=create)
+        self.beta = NS(messages=NS(create=create))
+
+
+def test_claude_ids_go_to_anthropic_through_the_sdk_without_temperature_and_come_back_openrouter_shaped(monkeypatch):
+    sent, keys = {}, []
+    monkeypatch.setattr(llm, "_anthropic_client", lambda key, **k: keys.append(key) or _FakeClaude(sent))
+    payload = llm._payload("claude-sonnet-5-5", "hi", 50, role="script")
+    body = llm._post(payload, "sk-ant-test")
+    assert keys == ["sk-ant-test"] and "temperature" not in sent and sent["output_config"] == {"effort": "medium"}  # Claude 5.5 models refuse temperature
+    assert sent["fallbacks"] == "default" and sent["betas"] == ["server-side-fallback-2026-07-01"]
+    assert "JSON" in sent["messages"][0]["content"]
+    assert body["choices"][0]["message"]["content"] == '{"ok": 1}' and body["usage"]["prompt_tokens"] == 12 and body["usage"]["completion_tokens"] == 5
+    assert body["usage"]["cost"] == pytest.approx((12 * 2.0 + 5 * 10.0) / 1e6)  # Sonnet 5.5 list price
+
+
+def test_a_cut_off_claude_reply_raises_with_its_billed_usage(monkeypatch):
+    monkeypatch.setattr(llm, "_anthropic_client", lambda key, **k: _FakeClaude({}, stop="max_tokens"))
+    with pytest.raises(llm.ClaudeCutOff) as e:
+        llm._post(llm._payload("claude-haiku-5-5", "hi", 50, role="cheap"), "sk-ant-test")
+    assert e.value.body["usage"]["completion_tokens"] == 5
 
 
 def test_claude_model_uses_anthropic_key_and_openrouter_ids_do_not(monkeypatch, tmp_path):

@@ -222,6 +222,7 @@ def llm_view() -> dict:
         "free": {"on": cfg["free"], "limit": cfg["free_daily_limit"], "requests_today": __import__("freemodels").requests_today(now),
                  "openrouter": __import__("freemodels").quota(llm.api_key()) if llm.api_key() else None,
                  "chain": __import__("freemodels").choose("cheap", now)},
+        "anthropic": __import__("anthropickey").summary(load_settings(), now),  # no key in it; None in a user studio
         "models": sorted(({"id": k, "in": round(v[0], 3), "out": round(v[1], 3)} for k, v in prices.items()
                           if v[0] > 0 and not any(t in k for t in (":free", ":batch", "image", "audio", "embed"))), key=lambda m: m["id"]),
     }
@@ -1136,9 +1137,8 @@ class H(BaseHTTPRequestHandler):
                 st.pop("anthropic_key", None)
                 save_settings(st)
             elif akey and akey.strip():
-                akey = akey.strip()
-                if not 10 <= len(akey) <= 300 or re.search(r"\s", akey):
-                    raise ValueError("that does not look like an API key")
+                akey = __import__("anthropickey").check_format(akey)  # the same checks as /api/key/save (30 Nov 2026: this path skipped them)
+                _check_key_field(st, "anthropic_key", akey)
                 st["anthropic_key"] = akey
                 save_settings(st)
             if clear:
@@ -1280,7 +1280,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/key/save":
             which, value = str(b.get("which", "")), str(b.get("value", "")).strip()
             field = {"openrouter": "openrouter_key", "pexels": "pexels_key", "pixabay": "pixabay_key", "smithsonian": "smithsonian_key", "extra_llm": "extra_llm_key", "youtube": "youtube_api_key",
-                     "kaggle": "kaggle_api_token", "gemini": "gemini_api_key"}.get(which)
+                     "kaggle": "kaggle_api_token", "gemini": "gemini_api_key", "anthropic": "anthropic_key"}.get(which)
             if which == "extra_llm" and __import__("tenantmode").is_tenant():
                 raise ValueError("not available in a user studio")
             if not field:
@@ -1289,6 +1289,8 @@ class H(BaseHTTPRequestHandler):
                 value = __import__("kagglekey").check_format(value)  # KGAT_ tokens only; refused in a user studio (kagglekey.py)
             if which == "gemini":
                 value = __import__("geminikey").check_format(value)  # Google AI Studio keys only (AIza...), geminikey.py
+            if which == "anthropic":
+                value = __import__("anthropickey").check_format(value)  # sk-ant-api keys only: no Admin key, no Claude.ai token, not in a user studio (anthropickey.py)
             if not 10 <= len(value) <= 300 or re.search(r"\s", value):
                 raise ValueError("that does not look like an API key")
             st = load_settings()
@@ -1298,6 +1300,29 @@ class H(BaseHTTPRequestHandler):
             if which == "openrouter" and __import__("tenantmode").is_tenant():
                 __import__("tenantmode").on_key_saved()
             return {"ok": True}
+        if path in ("/api/anthropic/test", "/api/anthropic/remove", "/api/anthropic/config"):  # the owner's Anthropic key (anthropickey.py): a free read-only test, removal, or Claude's switch, cap and models; the key is never returned
+            import anthropickey
+            import llm
+
+            if __import__("tenantmode").is_tenant():
+                raise ValueError("not available in a user studio")
+            st = load_settings()
+            if path == "/api/anthropic/remove":
+                save_settings(anthropickey.remove(st))
+                return {"ok": True, "detail": "The Anthropic key was removed from Settings and Claude was switched off (an ANTHROPIC_API_KEY in .env, if any, still applies)."}
+            if path == "/api/anthropic/test":
+                return anthropickey.test(llm.anthropic_key())
+            upd = {k: b[k] for k in ("anthropic_on", "anthropic_daily_usd", "anthropic_models") if k in b}
+            clean = llm.validate_config(upd)
+            if clean.get("anthropic_on") and not llm.anthropic_key():
+                raise ValueError("save and test an Anthropic key before switching Claude on")
+            cfg = llm.load_config()
+            cfg.update({k: v for k, v in clean.items() if k != "anthropic_models"})
+            cfg["anthropic_models"].update(clean.get("anthropic_models", {}))
+            if cfg["anthropic_on"] and not any(cfg["anthropic_models"].values()):
+                raise ValueError("pick a Claude model for at least one job before switching Claude on")
+            llm.save_config(cfg)
+            return {"ok": True, "detail": "Claude settings saved."}
         if path in ("/api/gemini/test", "/api/gemini/remove"):  # the owner's Gemini key (geminikey.py): read-only test or removal; the key is never returned
             import geminikey
 
