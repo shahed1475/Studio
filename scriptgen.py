@@ -344,6 +344,18 @@ STRUCTURE_LABEL = re.compile(r"^\s*(?:the\s+)?(?:hook|cold open|setting|rising t
                              r"closing value|curiosity|story|outro|intro(?:duction)?)\s*[:\u2013\u2014-]\s+", re.I)
 
 
+# The writer sometimes reads its own research notes aloud ("The source mentions X but does not describe Y", six lines of the Roanoke film, 25 Dec 2026).
+# Only "the source" / "the supplied text" speaking as the material we gave the writer: "the sources disagree" and "that source is lost" are honest narration.
+RESEARCH_NOTE = re.compile(r"(?:^|[.!?;:]\s+)the source (?:does not|mentions|notes|says|describes|names|states|gives|provides|offers|records|reports|only|also)\b"
+                           r"|\bthe (?:source|excerpt) does not (?:mention|describe|specify|name|give|include|say|state)\b"
+                           r"|\b(?:the|this) (?:supplied|provided|attached) (?:text|source|article|excerpt|material)\b", re.I)
+
+
+def research_note(text: str) -> bool:
+    """The line talks about the writer's material instead of the story."""
+    return bool(RESEARCH_NOTE.search(text))
+
+
 def label_of(text: str) -> str | None:
     """The 'Chapter 5' or 'The payoff:' style label a narration line starts with, or None."""
     m = LABEL.match(text) or STRUCTURE_LABEL.match(text)

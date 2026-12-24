@@ -6,7 +6,7 @@ No script reaches the voice with a narrated chapter label, a link or markup, an 
 ## When
 After the writer returns a script and the fact check has run, before voice and pictures. On demand with python run.py script-review <slug> [--llm].
 ## How
-1. Rules first, free: labels, speakable text, quotations against the source, ending, hook, openings, stock phrases, certainty words, template overlap.
+1. Rules first, free: labels, narrated research notes, speakable text, quotations against the source, ending, hook, openings, stock phrases, certainty words, template overlap.
 2. A held script gets the safe fixes (cut labels, links, markup) and is checked again; still held means the writer is asked again.
 3. The model read is optional and only adds warnings; it sees the source as untrusted data.
 4. Record what was tried as a lesson; the same problem three times in a row goes to the doctor's inbox.

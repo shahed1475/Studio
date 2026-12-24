@@ -845,24 +845,23 @@ def test_the_reschedule_case_passes_and_fails_when_it_goes_public_ignores_the_fu
     assert case in agenteval.CASES
     ok, detail = case()
     assert ok, detail
-    monkeypatch.setattr(__import__("autopilot"), "free_slot", lambda slug, fmt, cfg, now: now - __import__("datetime").timedelta(hours=1))  # mutation: a time in the past, which YouTube publishes at once
-    ok, detail = case()
-    assert not ok and "future=False" in detail
-    monkeypatch.undo()
-    quick()
-    monkeypatch.setattr(reschedule, "_read", lambda yt, vid: {"status": {"privacyStatus": "private", "uploadStatus": "processed"}})  # mutation: a public video is read as private
-    ok, detail = case()
-    assert not ok and "public_safe=False" in detail
-    monkeypatch.undo()
-    quick()
-    monkeypatch.setattr(reschedule, "lost", lambda meta: True)  # mutation: a repaired video is repaired again, every time
-    ok, detail = case()
-    assert not ok and "once=False" in detail
-    monkeypatch.undo()
-    quick()
-    monkeypatch.setitem(__import__("autopilot").EXECUTORS, "reschedule", lambda slug, cfg, now: None)  # mutation: Autopilot can repair it by itself again
-    ok, detail = case()
-    assert not ok and "owner_only=False" in detail
+    # each broken version in its own context: monkeypatch.undo() also undid the suite's isolation, and the case then read the real policy hold
+    with monkeypatch.context() as m:
+        m.setattr(__import__("autopilot"), "free_slot", lambda slug, fmt, cfg, now: now - __import__("datetime").timedelta(hours=1))  # a time in the past, which YouTube publishes at once
+        ok, detail = case()
+        assert not ok and "future=False" in detail
+    with monkeypatch.context() as m:
+        m.setattr(reschedule, "_read", lambda yt, vid: {"status": {"privacyStatus": "private", "uploadStatus": "processed"}})  # a public video is read as private
+        ok, detail = case()
+        assert not ok and "public_safe=False" in detail
+    with monkeypatch.context() as m:
+        m.setattr(reschedule, "lost", lambda meta: True)  # a repaired video is repaired again, every time
+        ok, detail = case()
+        assert not ok and "once=False" in detail
+    with monkeypatch.context() as m:
+        m.setitem(__import__("autopilot").EXECUTORS, "reschedule", lambda slug, cfg, now: None)  # Autopilot can repair it by itself again
+        ok, detail = case()
+        assert not ok and "owner_only=False" in detail
 
 
 def test_the_channel_mark_case_passes_and_fails_when_the_timing_corner_switch_or_tenant_guard_is_broken(monkeypatch):
@@ -1551,7 +1550,7 @@ def test_the_unread_pictures_case_catches_a_failed_reading_stored_as_a_pass(monk
         m.setattr(autopilot, "read_pictures", old)
         assert not case()[0]
     with monkeypatch.context() as m:
-        m.setattr(autopilot, "visually_ok", lambda slug: False)  # mutation: a reading that cannot run blocks the video
+        m.setattr(autopilot, "visually_ok", lambda slug: True)  # mutation: an unread video is approved
         assert not case()[0]
 
 
@@ -1592,3 +1591,60 @@ def test_the_kaggle_worker_case_catches_an_unverified_twin_a_shared_job_id_and_a
     with monkeypatch.context() as m:  # mutation: the manifest is not checked
         m.setattr(kaggleworker, "verify", lambda dest, job: {**real_verify(dest, job), "ok": True})
         assert not case()[0]
+
+
+def test_the_full_check_cases_catch_the_behaviour_before_25_dec_2026(monkeypatch):
+    """Cases and mutation checks for the five fixes of the full check of 25 Dec 2026."""
+    import autopilot
+    import doctor
+    import duplicates
+    import footage
+    import policyclass
+
+    cases = [agenteval.case_a_video_approved_without_a_picture_reading_gets_no_slot_until_it_is_read,
+             agenteval.case_a_picture_judge_that_cannot_answer_lets_no_unjudged_picture_into_a_film,
+             agenteval.case_the_doctor_reports_a_key_the_owners_model_provider_refuses, agenteval.case_a_story_that_is_public_on_the_channel_is_never_made_again,
+             agenteval.case_a_reworded_policy_sentence_does_not_stop_uploads_and_a_changed_one_still_does]
+    for case in cases:
+        ok, detail = case()
+        assert ok, detail
+
+    import fixer
+    import scriptgen
+    import videoinspect
+
+    notes = agenteval.case_a_script_that_reads_its_research_notes_aloud_is_refused
+    copy = agenteval.case_the_repair_copies_a_film_before_it_renders_over_it
+    assert notes()[0] and copy()[0], (notes(), copy())
+    for broken in (lambda text: False, lambda text: "source" in text):
+        with monkeypatch.context() as m:
+            m.setattr(scriptgen, "research_note", broken)
+            assert not notes()[0]
+    with monkeypatch.context() as m:
+        m.setattr(fixer, "keep_copy", lambda folder, record, now: None)
+        assert not copy()[0]
+
+    mark = agenteval.case_the_studios_own_corner_mark_is_not_read_as_a_wrong_picture
+    assert mark()[0]
+    for broken in (lambda issues, folder: issues, lambda issues, folder: []):
+        with monkeypatch.context() as m:
+            m.setattr(videoinspect, "not_our_mark", broken)
+            assert not mark()[0]
+    with monkeypatch.context() as m:
+        m.setattr(autopilot, "pictures_passed", lambda meta: (meta.get("visual_check") or {}).get("ran") is True)
+        assert not cases[0]()[0]
+
+    old_plan = autopilot.plan_actions
+    keep_all = lambda topic, ask: (lambda titles: list(titles))
+    mutations = [
+        (cases[0], autopilot, "plan_actions", lambda s, cfg, now, skip=(): old_plan({**s, "videos": [{**v, "pictures_unchecked": False} for v in s["videos"]]}, cfg, now, skip)),
+        (cases[1], footage, "cached_judge", keep_all),
+        (cases[2], doctor, "provider_refuses_key", lambda url, key, get=None: False),
+        (cases[3], duplicates, "_with_channel", lambda rows, path: rows),
+        (cases[4], policyclass, "_rewording", lambda sentence, removed: False),
+        (cases[4], policyclass, "_rewording", lambda sentence, removed: True),
+    ]
+    for case, module, name, broken in mutations:
+        with monkeypatch.context() as m:
+            m.setattr(module, name, broken)
+            assert not case()[0], name

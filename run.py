@@ -1404,6 +1404,8 @@ def main() -> None:
             print(f"YouTube login expired or refused ({type(e).__name__}): re-run the login. Nothing was changed.")
             raise SystemExit(2)
         plan = channelsync.plan_adoptions(channelsync.local_records(config.OUT), vids)
+        if "--apply" in a:
+            print(f"Kept a list of the channel's {channelsync.save_snapshot(config.OUT.parent / 'data' / 'channel_videos.json', vids)} videos for the duplicate check.")
         print(f"Channel: {len(vids)} videos. Local folders already holding an id: {plan['already']}.")
         for r in plan["adopt"]:
             print(f"  ON YOUTUBE, record missing: {r['slug']} -> {r['video_id']} (matched by {r['by']}, scheduled {r['publishAt']})")

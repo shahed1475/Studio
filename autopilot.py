@@ -123,6 +123,7 @@ def dashboard_busy(job_file: Path = JOB_FILE) -> bool:
         return True
 
 
+PICTURE_RETRY_HOURS = 2  # a picture reading that could not run is tried again after this long
 WRONG_PICTURES = 2  # sampled frames showing the wrong place, person or period that hold a video back
 FINISHING = ("review", "approve", "prelaunch", "schedule", "upload")
 MAX_ROUNDS = 8  # videos looked at in one tick, when each repair is quick
@@ -225,6 +226,9 @@ def plan_actions(state: dict, cfg: dict, now: dt.datetime, skip=()) -> list[dict
                 continue  # edited first: approving or scheduling it now would be undone by the edit
             if v.get("facts_open", v.get("polish_wanted")):
                 continue  # the owner wants nothing with an open invented-facts warning approved, scheduled or uploaded: it waits for a polish, or for the owner
+            if v["approved"] and v.get("pictures_unchecked"):
+                acts.append({"do": "approve", "slug": v["slug"]})  # approved before its pictures were ever read: read them now, no slot and no upload until then
+                continue
             if auto_approves(cfg) and not v["approved"] and v["verdict"] == "pass":
                 acts.append({"do": "approve", "slug": v["slug"]})  # reviewed earlier (by hand or by the fixer): the reviewer's pass counts
             cap = cfg["shorts_per_day"] if fmt == "short" else cfg["uploads_per_day"]
@@ -332,7 +336,7 @@ def build_state(now: dt.datetime, cfg: dict) -> dict:
             "unreviewed": (d.get("review") or {}).get("verdict") == "unreviewed",
             "verdict": None if any(c["name"] == "llm_review" and not c["ok"] for c in (d.get("review") or {}).get("checks", [])) else (d.get("review") or {}).get("verdict"),
             "hold": bool(d.get("hold")),
-            "approved_by": d.get("approved_by"), "fix_attempts": d.get("fix_attempts", 0), "gave_up": bool(d.get("fix_gave_up")), "cost": llm.video_cost(m.parent.name), "cost_alerted": bool(d.get("cost_alerted")), "fix_limit": fixer.attempt_limit((d.get("review") or {}).get("checks", [])),
+            "approved_by": d.get("approved_by"), "pictures_unchecked": bool(d.get("approved")) and d.get("approved_by") != "you" and not pictures_passed(d), "fix_attempts": d.get("fix_attempts", 0), "gave_up": bool(d.get("fix_gave_up")), "cost": llm.video_cost(m.parent.name), "cost_alerted": bool(d.get("cost_alerted")), "fix_limit": fixer.attempt_limit((d.get("review") or {}).get("checks", [])),
             "video_id": d.get("video_id"), "publish_at": d.get("publish_at") or ((d.get("upload_check") or {}).get("publishAt") if d.get("video_id") and not d.get("taken_back") and not d.get("hold") else None),
             "fails": d.get("autopilot_fails", 0),
             "prelaunch_ok": bool((d.get("prelaunch") or {}).get("ok")),
@@ -374,7 +378,7 @@ def _meta(slug: str) -> tuple[Path, dict]:
 
 def read_pictures(slug: str) -> dict | None:
     """A vision model reads sampled frames and the reading is stored in meta (visual_check). bad = two or more WRONG pictures (another place, person or period
-    than the narration names; atmospheric pictures do not count) or a garbled caption. None when the reading cannot run: that never blocks anything."""
+    than the narration names; atmospheric pictures do not count) or a garbled caption. None when the reading cannot run: the video is then not approved (visually_ok)."""
     import videoinspect
 
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -384,7 +388,7 @@ def read_pictures(slug: str) -> dict | None:
         rows = [{"name": "visual_review", "ok": False, "severity": "warn", "detail": f"could not run: {type(e).__name__}"}]
     if not any(r["name"] in ("pictures_fit_story", "captions_readable") for r in rows):
         # the model never read a frame (429, outage): recorded as NOT checked, never as a pass (24 Nov 2026: a 429 was stored as ok and a film with
-        # known wrong pictures counted as picture-checked); it still never blocks
+        # known wrong pictures counted as picture-checked); the video waits and is read again (25 Dec 2026)
         records.merge(config.OUT / slug, {"visual_check": {"at": stamp, "ok": False, "ran": False, "rows": [r["name"] + ": " + r["detail"][:120] for r in rows], "wrong_at": []}})
         return None
     pics = next((r for r in rows if r["name"] == "pictures_fit_story"), None)
@@ -397,10 +401,27 @@ def read_pictures(slug: str) -> dict | None:
     return {"bad": bad, "rows": rows}
 
 
+def pictures_passed(meta: dict) -> bool:
+    """The pictures were read and the reading was good. A reading that did not run, or found them bad, is neither."""
+    check = meta.get("visual_check") or {}
+    return check.get("ran") is True and check.get("ok") is True
+
+
+def _read_just_failed(slug: str) -> bool:
+    check = _meta(slug)[1].get("visual_check") or {}
+    if check.get("ran") is not False or not check.get("at"):
+        return False
+    return dt.datetime.now(dt.timezone.utc) - _parse(check["at"]) < dt.timedelta(hours=PICTURE_RETRY_HOURS)
+
+
 def visually_ok(slug: str) -> bool:
     """Before the reviewer's pass becomes an approval, the pictures are read (read_pictures). A clearly bad set sends the video to the fixer, then to the owner."""
+    if _read_just_failed(slug):
+        return False  # tried a moment ago: not every tick (a long film takes minutes to sample)
     seen = read_pictures(slug)
-    if seen is None or not seen["bad"]:
+    if seen is None:
+        return False  # not read is not approved (25 Dec 2026: six videos were approved while every reading answered 429)
+    if not seen["bad"]:
         return True
     def hold_for_human(meta):
         review = meta.setdefault("review", {"checks": []})

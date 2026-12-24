@@ -2506,8 +2506,8 @@ def case_a_films_own_drawing_limit_is_honoured_within_a_ceiling_that_fits_the_fr
 
 def case_a_picture_reading_that_could_not_run_is_never_recorded_as_a_pass():
     """24 Nov 2026 (power-outage recovery): the vision model answered 429 and autopilot.read_pictures stored visual_check ok=true, so the Seven Sleepers
-    film, with a wrong-place picture and garbled AI lettering, counted as picture-checked when it was approved. A reading that cannot run still never
-    blocks, but it is recorded as not checked (ok false, ran false, with its reason). Real autopilot.read_pictures and records; the model is faked."""
+    film, with a wrong-place picture and garbled AI lettering, counted as picture-checked when it was approved. A reading that cannot run is recorded as
+    not checked (ok false, ran false, with its reason) and, since 25 Dec 2026, the video waits: it is not approved and not failed. The model is faked."""
     import autopilot
     import videoinspect
 
@@ -2522,8 +2522,8 @@ def case_a_picture_reading_that_could_not_run_is_never_recorded_as_a_pass():
             seen = json.loads((Path(d) / "v" / "meta.json").read_text()).get("visual_check") or {}
     finally:
         config.OUT, videoinspect.visual_review = saved_out, saved_vr
-    ok = not blocked and seen.get("ok") is False and seen.get("ran") is False
-    return ok, ("a picture reading that could not run is recorded as not checked and blocks nothing" if ok else f"blocked: {blocked}; recorded: {seen}")
+    ok = blocked and seen.get("ok") is False and seen.get("ran") is False
+    return ok, ("a picture reading that could not run is recorded as not checked and the video waits" if ok else f"waits: {blocked}; recorded: {seen}")
 
 
 def case_the_compute_router_never_sends_production_or_private_work_to_kaggle_and_never_pays():
@@ -2607,7 +2607,149 @@ def case_the_owners_anthropic_key_writes_only_never_judges_stops_at_its_cap_and_
     return ok, "Claude is asked only when switched on, only to write, never to judge, never past its cap and never for a user studio" if ok else f"off={off} reviews={reviews} writes={writes} capped={capped} tenant={tenant}"
 
 
-CASES = [case_the_owners_anthropic_key_writes_only_never_judges_stops_at_its_cap_and_never_serves_a_user_studio, case_every_scene_is_traceable_to_its_line_and_a_reserve_run_is_never_passed_silently, case_the_kaggle_worker_runs_only_a_verified_twin_for_a_personal_task_and_never_completes_unproven_output, case_a_films_own_drawing_limit_is_honoured_within_a_ceiling_that_fits_the_free_day, case_a_picture_reading_that_could_not_run_is_never_recorded_as_a_pass, case_the_compute_router_never_sends_production_or_private_work_to_kaggle_and_never_pays, case_the_picture_accounts_own_limit_stops_drawing_and_its_judges_are_asked_last, case_two_judges_of_one_family_are_one_opinion_and_a_missing_second_family_blocks_the_fact_check, case_the_opening_and_ending_are_never_padded_and_no_film_line_runs_past_its_limit,case_a_cut_or_a_lost_network_never_breaks_a_saved_file_or_asks_the_owner_to_reconnect, case_the_doctor_checks_the_model_key_for_real_and_never_calls_old_or_unproven_health_healthy,case_an_openrouter_401_is_one_refused_key_not_a_failure_of_every_model, case_an_unchanged_routine_report_is_logged_once_and_the_bell_counts_only_problems_alerts_and_decisions, case_a_cut_at_the_very_end_never_makes_the_video_twice_and_a_cut_short_resumes_in_its_folder, case_a_render_cut_by_a_power_cut_is_found_kept_and_never_trusted_half_written, case_busy_judges_never_discard_a_draft_and_never_pass_it_unchecked, case_the_reviewer_flags_a_line_that_calls_proven_what_its_source_only_suggests, case_blender_scenes_are_true_to_the_line_and_never_stop_a_video, case_a_judge_is_never_the_writer_even_through_the_owners_provider, case_an_a2a_task_is_answered_once_only_by_its_target_and_never_off_the_hand_over_map,case_free_mode_never_sends_a_request_to_a_paid_model_through_the_video_checks, case_playbooks_complete, case_public_video_is_never_edited, case_metadata_repaired_before_public, case_reissue_only_held_unapproved_nonpublic, case_the_guardian_closes_its_draft_tasks_only_when_the_video_has_left_output, case_search_demand_is_no_signal_on_failure_spends_youtube_quota_only_within_its_budget_and_cleans_outside_text, case_comment_insights_keep_no_names_nothing_over_30_days_and_only_cleaned_questions_and_never_write,
+def case_a_video_approved_without_a_picture_reading_gets_no_slot_until_it_is_read():
+    """25 Dec 2026 (full check): six videos were approved while every picture reading answered 429; one film showed racehorses as a captain's children.
+    An agent's approval without a reading is read again before the video is scheduled or uploaded; the owner's approval stands."""
+    import datetime as dt
+
+    import autopilot
+
+    cfg = {**autopilot.DEFAULTS, "enabled": True, "make_videos": False}
+    v = {"format": "short", "source": None, "approved": True, "approved_by": "reviewer-agent", "hold": False, "video_id": None, "publish_at": None, "verdict": "pass",
+         "fails": 0, "prelaunch_ok": False}
+    state = {"videos": [{**v, "slug": "u", "pictures_unchecked": True}, {**v, "slug": "c"}], "busy": False, "uploads_today": 0, "connected": True, "queue_len": 9,
+             "news_pending": 0, "spend_ok": True}
+    got = {(a["do"], a["slug"]) for a in autopilot.plan_actions(state, cfg, dt.datetime(2026, 12, 25, tzinfo=dt.timezone.utc))}
+    bad = autopilot.pictures_passed({"visual_check": {"ran": True, "ok": False}})
+    ok = ("approve", "u") in got and ("schedule", "u") not in got and ("schedule", "c") in got and not bad
+    return ok, ("an unread video is read before it gets a slot, and a bad reading is not a pass" if ok else f"actions: {sorted(got)}; bad reading passes: {bad}")
+
+
+def case_a_script_that_reads_its_research_notes_aloud_is_refused():
+    """25 Dec 2026: six lines of the Roanoke film said what "the source" did and did not mention, and every check passed them."""
+    import scriptreview
+
+    def held(text):
+        return not next(r for r in scriptreview.rows({"format": "doc", "lines": [{"text": text}]}) if r["name"] == "no_research_notes")["ok"]
+
+    notes = held("The supplied text does not mention a 1584 expedition.") and held("The source notes Verazzano's isthmus but gives no details.")
+    story = not held("So the sources disagree, and that source is now lost.")
+    ok = notes and story
+    return ok, ("research notes are held, ordinary narration is not" if ok else f"notes held: {notes}; story passes: {story}")
+
+
+def case_the_repair_copies_a_film_before_it_renders_over_it():
+    """25 Dec 2026: the live repair was re-rendering a film with no copy of the old one (a re-render once deleted a whole video)."""
+    import fixer
+    import reviewer
+
+    with tempfile.TemporaryDirectory() as d:
+        root, old = Path(d), (config.OUT, config.ROOT, reviewer.review)
+        config.OUT, config.ROOT = root / "output", root
+        reviewer.review = lambda folder, *a, **k: {"verdict": "pass", "checks": []}
+        try:
+            v = root / "output" / "v"
+            v.mkdir(parents=True)
+            (v / "video.mp4").write_bytes(b"old")
+            meta = {"topic": "T", "format": "doc", "title": "A Title: Here", "tags": [], "grounded": True, "chapters": [],
+                    "lines": [{"text": "Chapter 1: the story begins at the old harbour of the town."}],
+                    "review": {"verdict": "fail", "checks": [{"name": "script_labels", "ok": False, "severity": "block", "detail": "x"}]}}
+            records.save(v, meta)
+            fixer.fix("v", rerender=lambda slug: (v / "video.mp4").write_bytes(b"new"))
+            kept = [p.read_bytes() for p in (root / "output_old").glob("before-rerender/*/video.mp4")]
+        finally:
+            config.OUT, config.ROOT, reviewer.review = old
+    ok = kept == [b"old"]
+    return ok, ("the old film is kept before the new one is made" if ok else f"copies: {kept}")
+
+
+def case_the_studios_own_corner_mark_is_not_read_as_a_wrong_picture():
+    """25 Dec 2026: the first live picture reading counted the Gloamtale corner mark as a watermark, one of the two wrong pictures that send a film to repair."""
+    import videoinspect
+
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "meta.json").write_text(json.dumps({"brand_mark_shown": {"corner": "bottom left"}}))
+        left = videoinspect.not_our_mark([{"t": 0, "issue": "logo watermark in the bottom-left corner"}, {"t": 9, "issue": "a stock photo watermark across the middle"}], Path(d))
+    ok = [i["t"] for i in left] == [9]
+    return ok, ("our mark is dropped, another watermark still counts" if ok else f"left: {left}")
+
+
+def case_a_picture_judge_that_cannot_answer_lets_no_unjudged_picture_into_a_film():
+    """25 Dec 2026: when the judge of picture titles could not answer, every library hit was used, names of the subject or not. Only titles approved
+    earlier are used now; the other scenes are drawn. Real footage.cached_judge and realmedia.Finder; the libraries and the model are faked."""
+    import footage
+    import openmedia
+    import realmedia
+
+    def down(titles):
+        raise RuntimeError("429")
+
+    hit = openmedia._item("commons", "image", "Mary Celeste Thoroughbred", "https://commons.example/1", "https://commons.example/img/1.jpg", "Public domain", "c")
+    saved = footage.JUDGE_CACHE
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            footage.JUDGE_CACHE = Path(d) / "judge.json"
+            asked = []
+            f = realmedia.Finder("The Mary Celeste", ["Mary Celeste"], judge=footage.cached_judge("The Mary Celeste", down),
+                                 search=lambda src, q, kind, n, get: [hit] if src == "commons" else [], get=None, folder=Path(d) / "real")
+            f._download = lambda c: asked.append(c["title"])
+            f("the crew")
+    finally:
+        footage.JUDGE_CACHE = saved
+    return not asked, ("unjudged pictures are not used" if not asked else f"downloaded without a judgement: {asked}")
+
+
+def case_the_doctor_reports_a_key_the_owners_model_provider_refuses():
+    """25 Dec 2026: the owner's own provider answered 401 to the saved key for three weeks and the doctor counted that as answering."""
+    import datetime as dt
+
+    import doctor
+    import llm
+
+    saved = llm.extra_cfg
+    try:
+        llm.extra_cfg = lambda: {"url": "http://127.0.0.1:9/v1", "key": "k-not-real"}
+        needs = doctor.needs(200, dt.datetime(2026, 12, 25, tzinfo=dt.timezone.utc), reach=lambda url: True,
+                             refuses=lambda url, key: doctor.provider_refuses_key(url, key, get=lambda *a, **kw: type("R", (), {"status_code": 401})()))
+    finally:
+        llm.extra_cfg = saved
+    found = [n for n in needs if n["need"] == "own model provider key refused"]
+    ok = bool(found) and "k-not-real" not in json.dumps(needs)
+    return ok, ("a refused provider key is reported without the key" if ok else f"needs: {[n['need'] for n in needs]}")
+
+
+def case_a_story_that_is_public_on_the_channel_is_never_made_again():
+    """25 Dec 2026: public videos whose record was on hold or lost with the VPS did not count as duplicates."""
+    import duplicates
+
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / "data").mkdir()
+        (root / "data" / "channel_videos.json").write_text(json.dumps({"videos": [{"id": "A", "title": "The Silla Tomb", "public": True, "format": "doc"}]}))
+        (root / "output" / "v").mkdir(parents=True)
+        (root / "output" / "v" / "meta.json").write_text(json.dumps({"topic": "Voynich Manuscript", "format": "doc", "video_id": "B", "hold": True}))
+        (root / "data" / "channel_videos.json").write_text(json.dumps({"videos": [{"id": "A", "title": "The Silla Tomb", "public": True, "format": "doc"},
+                                                                                   {"id": "B", "title": "Voynich", "public": True, "format": "doc"}]}))
+        missing = duplicates.topic_conflict("Silla Tomb", "doc", root / "output")
+        held = duplicates.topic_conflict("Voynich Manuscript", "doc", root / "output")
+    ok = bool(missing) and bool(held)
+    return ok, ("public stories count, with a held record or none" if ok else f"no record: {bool(missing)}, held: {bool(held)}")
+
+
+def case_a_reworded_policy_sentence_does_not_stop_uploads_and_a_changed_one_still_does():
+    """23 Dec 2026: "Analytics data" renamed to "Insights data" in a sentence that says "terminated" held every upload."""
+    import policyclass
+
+    old = "If your monetization agreement with YouTube is terminated, you still can request your YouTube Analytics data for a period of time."
+    grade = lambda new: policyclass.classify({"page": "Monetization policies", "added": [new], "removed": [old], "at": "2026-12-23", "url": "u"})["severity"]
+    renamed, denied = grade(old.replace("Analytics", "Insights")), grade(old.replace("you still can", "you still cannot"))
+    ok = renamed != "high" and denied == "high"
+    return ok, ("a rename holds nothing, a changed rule still does" if ok else f"renamed: {renamed}, changed: {denied}")
+
+
+CASES = [case_a_script_that_reads_its_research_notes_aloud_is_refused, case_the_repair_copies_a_film_before_it_renders_over_it, case_the_studios_own_corner_mark_is_not_read_as_a_wrong_picture, case_a_video_approved_without_a_picture_reading_gets_no_slot_until_it_is_read, case_a_picture_judge_that_cannot_answer_lets_no_unjudged_picture_into_a_film,
+         case_the_doctor_reports_a_key_the_owners_model_provider_refuses, case_a_story_that_is_public_on_the_channel_is_never_made_again,
+         case_a_reworded_policy_sentence_does_not_stop_uploads_and_a_changed_one_still_does, case_the_owners_anthropic_key_writes_only_never_judges_stops_at_its_cap_and_never_serves_a_user_studio, case_every_scene_is_traceable_to_its_line_and_a_reserve_run_is_never_passed_silently, case_the_kaggle_worker_runs_only_a_verified_twin_for_a_personal_task_and_never_completes_unproven_output, case_a_films_own_drawing_limit_is_honoured_within_a_ceiling_that_fits_the_free_day, case_a_picture_reading_that_could_not_run_is_never_recorded_as_a_pass, case_the_compute_router_never_sends_production_or_private_work_to_kaggle_and_never_pays, case_the_picture_accounts_own_limit_stops_drawing_and_its_judges_are_asked_last, case_two_judges_of_one_family_are_one_opinion_and_a_missing_second_family_blocks_the_fact_check, case_the_opening_and_ending_are_never_padded_and_no_film_line_runs_past_its_limit,case_a_cut_or_a_lost_network_never_breaks_a_saved_file_or_asks_the_owner_to_reconnect, case_the_doctor_checks_the_model_key_for_real_and_never_calls_old_or_unproven_health_healthy,case_an_openrouter_401_is_one_refused_key_not_a_failure_of_every_model, case_an_unchanged_routine_report_is_logged_once_and_the_bell_counts_only_problems_alerts_and_decisions, case_a_cut_at_the_very_end_never_makes_the_video_twice_and_a_cut_short_resumes_in_its_folder, case_a_render_cut_by_a_power_cut_is_found_kept_and_never_trusted_half_written, case_busy_judges_never_discard_a_draft_and_never_pass_it_unchecked, case_the_reviewer_flags_a_line_that_calls_proven_what_its_source_only_suggests, case_blender_scenes_are_true_to_the_line_and_never_stop_a_video, case_a_judge_is_never_the_writer_even_through_the_owners_provider, case_an_a2a_task_is_answered_once_only_by_its_target_and_never_off_the_hand_over_map,case_free_mode_never_sends_a_request_to_a_paid_model_through_the_video_checks, case_playbooks_complete, case_public_video_is_never_edited, case_metadata_repaired_before_public, case_reissue_only_held_unapproved_nonpublic, case_the_guardian_closes_its_draft_tasks_only_when_the_video_has_left_output, case_search_demand_is_no_signal_on_failure_spends_youtube_quota_only_within_its_budget_and_cleans_outside_text, case_comment_insights_keep_no_names_nothing_over_30_days_and_only_cleaned_questions_and_never_write,
          case_ladder_ends_with_owner_not_a_crash, case_ladder_respects_budget_and_whitelist_and_lessons, case_outside_text_is_cleaned,
          case_agent_code_has_no_forbidden_calls, case_stuck_draft_rules, case_registry_is_consistent,
          case_playbook_scope_injects_role_and_limits_only_when_acting, case_doctor_finds_stale_and_failing_agents_and_fixes_only_safely,

@@ -6,7 +6,7 @@ Pass the reviewer honestly with the fewest paid calls.
 ## When
 Autopilot picks one broken video at a time, nearest to passing first.
 ## How
-Read the failing checks. Apply the repair that belongs to each (title, description, script lines, pictures). Ask the reviewer again. Two tries, a third for a picture-only problem.
+Read the failing checks. Apply the repair that belongs to each (title, description, script lines, pictures). Ask the reviewer again. Two tries, a third for a picture-only problem. Before a re-render the old film and record are copied to output_old/before-rerender; no copy, no re-render.
 ## Tools
 fixer.fix, fixer.pick_title, fixer.polish.
 ## Never
