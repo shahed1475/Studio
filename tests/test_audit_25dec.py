@@ -282,3 +282,13 @@ def test_a_film_that_cannot_be_copied_is_not_rendered_over(tmp_path, monkeypatch
     with pytest.raises(OSError):
         fixer.fix("v", rerender=lambda slug: (d / "video.mp4").write_bytes(b"new film"))
     assert (d / "video.mp4").read_bytes() == b"old film" and json.loads((d / "meta.json").read_text()) == meta
+
+
+def test_the_fact_repair_cannot_write_a_research_note_into_the_narration():
+    """Roanoke: the script was clean before the repair; the repair's rewrite said what "the source" did not mention."""
+    meta = {"lines": [{"text": "Raleigh was given a patent to settle the land in the west in that spring."},
+                      {"text": "Two ships sighted the coast in July and the captains went ashore to claim it."}]}
+    edits = {"edits": [{"index": 0, "text": "The source says Raleigh was awarded southern lands but does not specify a charter for them."},
+                       {"index": 1, "text": "Two ships reached the coast, and their captains went ashore to claim the land."}]}
+    assert fixer.rewrite_lines(meta, "Raleigh was given a patent.", ["problem"], chat=lambda *a: edits) == 1
+    assert meta["lines"][0]["text"].startswith("Raleigh was given") and "captains went ashore to claim the land" in meta["lines"][1]["text"]

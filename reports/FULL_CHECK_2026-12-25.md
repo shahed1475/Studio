@@ -5,22 +5,16 @@ Checked in `~/studio` (the live copy), on the live containers, the real YouTube 
 
 ## Update, later on 25 December: fixes made (owner said yes)
 - Held: Mary Celeste, Roanoke, Raijin, Ikom. Both locks are still on. Nothing was published.
-- Code (not committed): an unread or bad picture check no longer approves or schedules; Gemini is the second picture reader;
-  an unjudged library picture is not used; the doctor reports a refused provider key; public channel videos count as
-  duplicates (`data/channel_videos.json`, from `run.py channel-sync --apply`); a renamed policy sentence starts no hold;
-  the studio's own corner mark is not read as a watermark.
-- The new check read the two other approved videos. Tenali passed. On Maximilian the picture reader reported problems
-  (a dark picture, a picture that does not fit, a cut-off map label, broken captions; these are leads, not confirmed).
-  My change made Autopilot withdraw its approval and start a re-voice and re-render, which was still running at 03:20.
-- That run started before the corner-mark fix, so a rejection that only names the logo is not a film defect.
-- Saved in `output_old/miramare-before-repair-25dec/`: the old video, captions and, from the 24 December backup, the
-  original record (`meta.original.json`). The fixer makes no such copy by itself.
-- Checked live: Gemini read real frames (2.5-flash answers 404 and 3.8-flash answered 503; 3.5-flash-lite worked); the
-  doctor reports the refused key; the real 23 December page change is now "medium", not "serious".
-- Tests: 3181 passed, 2 failed, 11 skipped. The reschedule test also failed before the changes. The review panel test
-  (browser) passed when run again.
-- Added after that: the script gate and the reviewer block narrated research notes, and the repair step copies a film before re-rendering it. Tests: 3187 passed, 11 skipped, 0 failed.
-- The sections below describe the state before these fixes.
+- Code (committed locally, not pushed): an unread or bad picture check no longer approves or schedules; Gemini is the second
+  picture reader; an unjudged library picture is not used; the doctor reports a refused provider key; public channel videos
+  count as duplicates (from a saved channel list); a renamed policy sentence starts no hold; the studio's own corner mark is
+  not read as a watermark; narrated research notes are held and blocked (not repaired); the repair step copies a film first
+  and cannot write a research note.
+- Cause of the Roanoke notes: the script was clean before the automatic fact repair, whose rewrite added them.
+- My change made Autopilot withdraw Maximilian's approval and re-render it. The picture reader's findings are leads, not
+  confirmed defects. That run started before the later fixes, so review the film again before trusting the result.
+- Old film, captions and original record: `output_old/miramare-before-repair-25dec/`.
+- Follow-up: many tests call `monkeypatch.undo()`, which also removes the suite's isolation from live files.
 
 ## Answer in one paragraph
 Nothing new has gone public since **18 November**. YouTube shows 28 videos (26 public, 2 private), 0 scheduled, 12 subscribers, 2,361 views.

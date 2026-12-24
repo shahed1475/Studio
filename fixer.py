@@ -264,7 +264,8 @@ def rewrite_lines(meta: dict, source: str, problems: list[str], chat=None, only:
                    f"SOURCE (the only facts allowed):\n{reviewer.relevant_source(source, " ".join(l["text"] for l in lines), 9000)}\n\nThe fact checker found these problems: {json.dumps(problems)[:2000]}\n\n"
                    f"Narration lines:\n{numbered}\n\nRewrite ONLY the lines that contain a name, year, number or quote the SOURCE does not support, or that the "
                    "problems mention. Use only facts from the SOURCE; if it does not support a detail, drop it or say that some accounts say so. Keep each "
-                   "rewritten line 14 to 24 words with the same meaning and tone. Do not add new details.\n"
+                   "rewritten line 14 to 24 words with the same meaning and tone. Do not add new details. The viewer never sees the SOURCE: never mention it "
+                   "or say what it leaves out.\n"
                    'Reply JSON {"edits": [{"index": 3, "text": "..."}]}')
     except Exception:
         return 0
@@ -278,7 +279,7 @@ def rewrite_lines(meta: dict, source: str, problems: list[str], chat=None, only:
         new_numbers = set(re.findall(r"\d{3,4}", text)) - allowed_numbers - set(re.findall(r"\d{3,4}", lines[i]["text"] if 0 <= i < len(lines) else ""))
         if only is not None and i not in only:
             continue  # 21 Nov 2026: asked to fix line 9, the writer rewrote line 3 and the fix was counted; an edit outside the flagged lines is not taken
-        if 0 <= i < len(lines) and 6 <= len(text.split()) <= 40 and not new_numbers and text != lines[i]["text"]:
+        if 0 <= i < len(lines) and 6 <= len(text.split()) <= 40 and not new_numbers and not scriptgen.research_note(text) and text != lines[i]["text"]:
             lines[i]["text"] = text
             changed += 1
     return changed

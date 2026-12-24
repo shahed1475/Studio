@@ -2629,13 +2629,20 @@ def case_a_script_that_reads_its_research_notes_aloud_is_refused():
     """25 Dec 2026: six lines of the Roanoke film said what "the source" did and did not mention, and every check passed them."""
     import scriptreview
 
+    scriptgen_note = lambda text: "the source" in text.lower()  # the case's own eyes: it must not ask the rule under test whether the rule worked
+
     def held(text):
         return not next(r for r in scriptreview.rows({"format": "doc", "lines": [{"text": text}]}) if r["name"] == "no_research_notes")["ok"]
 
+    import fixer
+
+    meta = {"lines": [{"text": "Raleigh was given a patent to settle the land in the west in that spring."}]}
+    fixer.rewrite_lines(meta, "Raleigh was given a patent.", ["p"], chat=lambda *a: {"edits": [{"index": 0, "text": "The source says Raleigh was given land but does not specify a charter."}]})
+    written = scriptgen_note(meta["lines"][0]["text"])
     notes = held("The supplied text does not mention a 1584 expedition.") and held("The source notes Verazzano's isthmus but gives no details.")
     story = not held("So the sources disagree, and that source is now lost.")
-    ok = notes and story
-    return ok, ("research notes are held, ordinary narration is not" if ok else f"notes held: {notes}; story passes: {story}")
+    ok = notes and story and not written
+    return ok, ("research notes are held and the repair cannot write one, ordinary narration is not held" if ok else f"notes held: {notes}; story passes: {story}; repair wrote one: {written}")
 
 
 def case_the_repair_copies_a_film_before_it_renders_over_it():
