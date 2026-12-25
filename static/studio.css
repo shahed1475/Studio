@@ -525,3 +525,12 @@ svg.chart .ln{stroke:var(--accent)}svg.chart .end{fill:var(--accent)}
   .livestrip .dot-live{grid-row:1;align-self:center}
   .livestrip .mini{margin-left:0;margin-top:6px}
 }
+
+/* Social calendar: a seven-column month or week; on a narrow screen the list under it is enough */
+.socgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:hidden}
+.sochead{padding:6px 8px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line)}
+.socday{min-height:76px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;font-size:12px}
+.socday.today b{text-decoration:underline}
+.socday.other{opacity:.45}
+.socchip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);border-radius:6px;padding:1px 4px}
+@media (max-width:700px){.socgrid{display:none}}

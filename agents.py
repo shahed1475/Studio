@@ -21,6 +21,7 @@ AGENTS = {
     "publisher": {"job": None, "cmds": ["upload", "schedule"], "hands_to": ["recheck", "health"]},
     "recheck": {"job": "recheck", "cmds": ["recheck"], "hands_to": ["guardian"]},
     "titletest": {"job": "titletest", "cmds": ["titletest"], "hands_to": ["reporter"]},
+    "social": {"job": "social", "cmds": ["social"], "hands_to": ["reporter"]},
     "guardian": {"job": "guardian", "cmds": ["guardian"], "hands_to": ["autopilot"]},
     "health": {"job": "health", "cmds": ["health"], "hands_to": ["guardian", "reporter"]},
     "reporter": {"job": "report", "cmds": ["report"], "hands_to": []},

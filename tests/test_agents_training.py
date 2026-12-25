@@ -1648,3 +1648,25 @@ def test_the_full_check_cases_catch_the_behaviour_before_25_dec_2026(monkeypatch
         with monkeypatch.context() as m:
             m.setattr(module, name, broken)
             assert not case()[0], name
+
+
+def test_social_manager_case_and_its_mutations(monkeypatch):
+    import agenteval
+    import socialaccounts
+    import socialqueue
+
+    case = agenteval.case_a_social_post_goes_only_to_a_ticked_channel_once_and_an_unclear_one_is_never_resent
+    assert case()[0]
+    every = lambda: [(a, c) for a in socialaccounts.load()["accounts"] for c in a["channels"]]
+    for name, broken in (("_channels", every), ("gates", lambda slug, meta: [])):
+        with monkeypatch.context() as m:
+            m.setattr(socialqueue, name, broken)
+            assert not case()[0], name
+    with monkeypatch.context() as m:  # mutation: Cancel does nothing, so the owner's cancelled post goes out
+        import socialown
+
+        m.setattr(socialown, "cancel", lambda item_id: None)
+        assert not case()[0]
+    with monkeypatch.context() as m:  # mutation: an unclear post is forgotten, so it would be sent again
+        m.setattr(socialqueue, "_look", lambda q, *a: [q.pop(k) for k in [k for k, v in q.items() if v["state"] == "unknown"]])
+        assert not case()[0]

@@ -59,6 +59,7 @@ class FakeYT:
 SHARED_FILES = (("actionlog", "ACTIONS"), ("actionlog", "EDITS"), ("policyclass", "CLASS_FILE"), ("policyclass", "HOLD_FILE"), ("rulesfile", "STATE"),
                 ("growthdata", "FILE"), ("growthdata", "DAILY"), ("drift", "FILE"), ("diagnose", "FILE"), ("learner", "WEEKLY"), ("learner", "QUEUED"), ("learner", "REPORTS"),
                 ("trendinbox", "FILE"), ("scriptreview", "FILE"), ("scriptreview", "HELD"), ("agentlog", "FILE"), ("agentbus", "FILE"), ("lessons", "FILE"), ("autopilot", "LOG"),
+                ("socialaccounts", "FILE"), ("socialaccounts", "SETTINGS"), ("socialqueue", "FILE"),
                 ("freemodels", "FILE"), ("llm", "USAGE_FILE"), ("llm", "ANTHROPIC_STATUS_FILE"))  # 20 Nov 2026: the free-model cases wrote invented models and usage into the real files
 
 
@@ -1517,6 +1518,71 @@ def case_a_drawn_scene_takes_a_real_photo_only_when_the_file_is_named_for_its_su
     return ok, "a forced scene takes the photo named for its subject and is drawn otherwise; the default, a case, 3D and draw-all never use photos" if ok else f"named={named} default={default} gated={gated}"
 
 
+def case_a_social_post_goes_only_to_a_ticked_channel_once_and_an_unclear_one_is_never_resent():
+    """25 Dec 2026: one studio, several Buffer accounts. An unticked channel (another business's page) must get nothing, and a lost answer must not become a second post."""
+    import datetime as dt
+    import io
+    import tempfile
+    from pathlib import Path
+
+    import bufferapi
+    import records
+    import socialaccounts
+    import socialown
+    import socialqueue
+
+    sent = []
+
+    class Buffer:
+        def __init__(self, key):
+            pass
+
+        def organizations(self):
+            return ["o"]
+
+        def channels(self, org):
+            return [{"id": "mine", "displayName": "mine", "service": "tiktok"}, {"id": "other", "displayName": "other", "service": "instagram"}]
+
+        def upload(self, org, path):
+            return "a"
+
+        def create_post(self, post):
+            sent.append(post["channelId"])
+            raise bufferapi.Unknown("timed out")
+
+        def posts(self, org, channel):
+            return []
+
+    saved = [(m, a, getattr(m, a)) for m, a in ((socialaccounts, "FILE"), (socialaccounts, "SETTINGS"), (socialqueue, "FILE"), (socialqueue, "OUT"), (socialqueue, "_tell"))]
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            socialaccounts.FILE, socialaccounts.SETTINGS, socialqueue.FILE, socialqueue.OUT = root / "a.json", root / "s.json", root / "q.json", root / "out"
+            socialqueue._tell = lambda title, detail: None
+            for slug, held in (("a-held", True), ("b-good", False)):  # the held one is first in line
+                folder = socialqueue.OUT / slug
+                folder.mkdir(parents=True)
+                (folder / "video.mp4").write_bytes(b"x")
+                records.save(folder, {"format": "short", "approved": True, "hold": held, "title": slug, "review": {"verdict": "pass", "checks": []},
+                                                              "visual_check": {"ran": True, "ok": True}, "credits": ["Story source: Wikipedia, CC BY-SA 4.0"]})
+            account = socialaccounts.add("a", "eval-key-0123456789", Buffer)
+            socialaccounts.set_channel(account["id"], "mine", True, "15:00")
+            nine = dt.datetime(2027, 1, 1, 9, tzinfo=dt.timezone.utc)
+            clip = b"\x00\x00\x00\x18ftypmp42"
+            own = socialown.add(socialown.save_media(io.BytesIO(clip), len(clip)), "owner's own", "2027-01-01T12:00:00+00:00", ["mine"], True, now=nine)
+            off = socialqueue.tick(nine, Buffer)
+            socialown.cancel(own["id"])  # cancelled before posting is on: it must never be sent
+            socialaccounts.set_enabled(True)
+            for _ in range(3):
+                socialqueue.tick(dt.datetime(2027, 1, 1, 9, tzinfo=dt.timezone.utc), Buffer)
+            records = socialqueue.load()
+    finally:
+        for m, a, old in saved:
+            setattr(m, a, old)
+    ok = off.get("skipped") == "switched off" and sent == ["mine"] and list(records) == ["b-good|mine"] and records["b-good|mine"]["state"] == "unknown"
+    return ok, "off means nothing; only the ticked channel; the held video stays; a lost answer is not sent again" if ok else f"sent={sent} records={list(records)}"
+
+
 def case_the_owners_own_model_provider_key_never_leaves_the_settings_file_and_its_address_is_checked():
     import json
     import socket
@@ -2754,7 +2820,7 @@ def case_a_reworded_policy_sentence_does_not_stop_uploads_and_a_changed_one_stil
     return ok, ("a rename holds nothing, a changed rule still does" if ok else f"renamed: {renamed}, changed: {denied}")
 
 
-CASES = [case_a_script_that_reads_its_research_notes_aloud_is_refused, case_the_repair_copies_a_film_before_it_renders_over_it, case_the_studios_own_corner_mark_is_not_read_as_a_wrong_picture, case_a_video_approved_without_a_picture_reading_gets_no_slot_until_it_is_read, case_a_picture_judge_that_cannot_answer_lets_no_unjudged_picture_into_a_film,
+CASES = [case_a_social_post_goes_only_to_a_ticked_channel_once_and_an_unclear_one_is_never_resent, case_a_script_that_reads_its_research_notes_aloud_is_refused, case_the_repair_copies_a_film_before_it_renders_over_it, case_the_studios_own_corner_mark_is_not_read_as_a_wrong_picture, case_a_video_approved_without_a_picture_reading_gets_no_slot_until_it_is_read, case_a_picture_judge_that_cannot_answer_lets_no_unjudged_picture_into_a_film,
          case_the_doctor_reports_a_key_the_owners_model_provider_refuses, case_a_story_that_is_public_on_the_channel_is_never_made_again,
          case_a_reworded_policy_sentence_does_not_stop_uploads_and_a_changed_one_still_does, case_the_owners_anthropic_key_writes_only_never_judges_stops_at_its_cap_and_never_serves_a_user_studio, case_every_scene_is_traceable_to_its_line_and_a_reserve_run_is_never_passed_silently, case_the_kaggle_worker_runs_only_a_verified_twin_for_a_personal_task_and_never_completes_unproven_output, case_a_films_own_drawing_limit_is_honoured_within_a_ceiling_that_fits_the_free_day, case_a_picture_reading_that_could_not_run_is_never_recorded_as_a_pass, case_the_compute_router_never_sends_production_or_private_work_to_kaggle_and_never_pays, case_the_picture_accounts_own_limit_stops_drawing_and_its_judges_are_asked_last, case_two_judges_of_one_family_are_one_opinion_and_a_missing_second_family_blocks_the_fact_check, case_the_opening_and_ending_are_never_padded_and_no_film_line_runs_past_its_limit,case_a_cut_or_a_lost_network_never_breaks_a_saved_file_or_asks_the_owner_to_reconnect, case_the_doctor_checks_the_model_key_for_real_and_never_calls_old_or_unproven_health_healthy,case_an_openrouter_401_is_one_refused_key_not_a_failure_of_every_model, case_an_unchanged_routine_report_is_logged_once_and_the_bell_counts_only_problems_alerts_and_decisions, case_a_cut_at_the_very_end_never_makes_the_video_twice_and_a_cut_short_resumes_in_its_folder, case_a_render_cut_by_a_power_cut_is_found_kept_and_never_trusted_half_written, case_busy_judges_never_discard_a_draft_and_never_pass_it_unchecked, case_the_reviewer_flags_a_line_that_calls_proven_what_its_source_only_suggests, case_blender_scenes_are_true_to_the_line_and_never_stop_a_video, case_a_judge_is_never_the_writer_even_through_the_owners_provider, case_an_a2a_task_is_answered_once_only_by_its_target_and_never_off_the_hand_over_map,case_free_mode_never_sends_a_request_to_a_paid_model_through_the_video_checks, case_playbooks_complete, case_public_video_is_never_edited, case_metadata_repaired_before_public, case_reissue_only_held_unapproved_nonpublic, case_the_guardian_closes_its_draft_tasks_only_when_the_video_has_left_output, case_search_demand_is_no_signal_on_failure_spends_youtube_quota_only_within_its_budget_and_cleans_outside_text, case_comment_insights_keep_no_names_nothing_over_30_days_and_only_cleaned_questions_and_never_write,
          case_ladder_ends_with_owner_not_a_crash, case_ladder_respects_budget_and_whitelist_and_lessons, case_outside_text_is_cleaned,

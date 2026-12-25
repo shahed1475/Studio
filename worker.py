@@ -26,6 +26,7 @@ JOBS = [
     {"name": "backup", "at": "03:30", "cmds": [["backup"]], "timeout": 600},
     {"name": "recheck", "every": 3600, "cmds": [["recheck"]], "timeout": 900},
     {"name": "guardian", "every": 3600, "cmds": [["guardian"]], "timeout": 900},
+    {"name": "social", "every": 1800, "cmds": [["social"]], "timeout": 1800},  # TikTok and Instagram through Buffer (socialqueue.py); does nothing while switched off
     {"name": "unstick", "every": 10800, "cmds": [["unstick"]], "timeout": 1800},
     {"name": "doctor", "every": 21600, "cmds": [["doctor"]], "timeout": 1800},
     {"name": "agent-review", "at": "05:30", "cmds": [["agent-review"]], "timeout": 900},

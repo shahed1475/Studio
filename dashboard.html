@@ -343,7 +343,7 @@ button.wd{cursor:pointer}button.wd:hover{transform:translateY(-2px);border-color
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-const NAV=[["home","Home","squares-four"],["live","Live","broadcast"],["videos","Videos","film-strip"],["autopilot","Autopilot","robot"],["desk","Tasks","list-checks"],["create","Create","magic-wand"],["growth","Growth","sparkle"],["activity","Activity","pulse"],["youtube","YouTube","youtube-logo"]]; const TOOLS=[["footage","Footage","film-slate"],["channels","Channels","users-three"],["downloads","Downloads","download-simple"],["reports","Reports","books"]]; const SET=["settings","Settings","gear-six"];
+const NAV=[["home","Home","squares-four"],["live","Live","broadcast"],["videos","Videos","film-strip"],["autopilot","Autopilot","robot"],["desk","Tasks","list-checks"],["create","Create","magic-wand"],["growth","Growth","sparkle"],["activity","Activity","pulse"],["youtube","YouTube","youtube-logo"]]; const TOOLS=[["footage","Footage","film-slate"],["channels","Channels","users-three"],["social","Social","calendar-check"],["downloads","Downloads","download-simple"],["reports","Reports","books"]]; const SET=["settings","Settings","gear-six"];
 let weekDone=false;
 let apSub=(()=>{try{return sessionStorage.getItem('apSub')||'overview'}catch(e){return 'overview'}})();
 function hashSlug(){try{const p=location.hash.slice(1).split("/")[1];return p?decodeURIComponent(p):null}catch(e){return null}}  // a malformed link must never stop the page (24 Nov 2026 review)
@@ -416,7 +416,7 @@ function chrome(){
   document.getElementById("nav2").innerHTML=(([k,l,i])=>`<button class="${tab===k?"on":""}" onclick="go('${k}',{slug:null})" ${tab===k?'aria-current="page"':""}>${ico(i)}<span class="t">${l}</span></button>`)(SET);
   const au=S.auth&&S.auth.on, bt=(k,l,i,x="")=>`<button class="${tab===k?"on":""}" onclick="go('${k}',{slug:null})">${ico(i)}<span class="t">${l}</span>${x}</button>`;
   document.getElementById("nav2").innerHTML+=au?`<button class="logout" onclick="logout()">${ico("sign-out")}<span class="t">Sign out</span></button>`:"";
-  const nv=S.autopilot.needs_you,gv=S.agent&&S.agent.unread,more=["create","growth","activity","youtube","settings","footage","channels","downloads","reports","niche","desk"].includes(tab);
+  const nv=S.autopilot.needs_you,gv=S.agent&&S.agent.unread,more=["create","growth","activity","youtube","settings","footage","channels","social","downloads","reports","niche","desk"].includes(tab);
   document.getElementById("tabbar").innerHTML=NAV.slice(0,4).map(([k,l,i])=>bt(k,l,i,k==="videos"&&c?`<span class="count">${c}</span>`:k==="autopilot"&&nv?`<span class="count">${nv}</span>`:"")).join("")+`<button class="${more?"on":""}" onclick="sheet()" aria-haspopup="true">${ico("dots-three")}<span class="t">More</span>${gv?`<span class="count">${gv}</span>`:""}</button>`;
   document.getElementById("sheetcard").innerHTML=`<div class="state"><b>${r||S.autopilot.busy?"Working":"Idle"}</b>${r?esc(r.cmd):S.autopilot.busy?"Autopilot or a repair is running":"Nothing is running"}</div>`+[...NAV.slice(4),...TOOLS,SET].map(([k,l,i])=>bt(k,l,i,k==="growth"&&gv?`<span class="count">${gv}</span>`:"")).join("")+[["/now","Right now","pulse"],["/footage","Footage clips","film-strip"],["/channels","Channels","squares-four"]].map(([h,l,i])=>`<button onclick="location.href='${h}'">${ico(i)}<span class="t">${l}</span></button>`).join("")+(au?`<button onclick="logout()">${ico("sign-out")}<span class="t">Sign out</span></button>`:"");
   document.documentElement.classList.toggle("busy",!!r);
@@ -430,7 +430,7 @@ function chrome(){
 function render(force){
   if(!S)return;chrome();
   const m=document.getElementById("main");
-  ({home,live,videos,create,niche,autopilot,growth,activity,youtube,settings,footage,channels,downloads,reports,desk})[tab]?.(m);
+  ({home,live,videos,create,niche,autopilot,growth,activity,youtube,settings,footage,channels,social,downloads,reports,desk})[tab]?.(m);
   if(tab==="home"){loadRisk();paintHomeLive()}
   if(tab==="videos"&&!weekDone){weekDone=true;requestAnimationFrame(()=>document.querySelector(".week .wd.today")?.scrollIntoView({inline:"center",block:"nearest"}))}  // the week strip opens on today, once per visit
   if(force===true){[...m.children].forEach((c,i)=>{c.classList.remove("rise");void c.offsetWidth;c.classList.add("rise");c.style.setProperty("--i",Math.min(i,9))});countUp(m)}
@@ -666,6 +666,63 @@ async function channels(m){
   const yn=(b,a,c)=>b?badge(a,"ok"):badge(c,"mute");
   document.getElementById("ch").innerHTML=`<div class="panel pad" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="grow">This studio asks a person to approve every video</span>${yn(d.studio_human_approval,"Yes","No, the owner's studio")}</div><div class="sec livegrid">${d.channels.map(c=>c.error?`<div class="panel pad"><b>${esc(c.id)}</b><div class="err" style="margin-top:8px">Invalid: ${esc(c.error)}</div></div>`:`<div class="panel pad stack" style="gap:10px"><h2>${esc(c.id)}</h2><p class="mute">${esc(c.audience)}</p><dl class="dl"><dt>Daily budget</dt><dd class="mono">${dollars(c.daily_budget_usd)}</dd><dt>Videos a week</dt><dd class="mono">${esc(c.videos_per_week)}</dd><dt>Made for kids</dt><dd>${c.made_for_kids?"Yes":"No"}</dd><dt>Approval</dt><dd>${c.human_approval?"A person approves each video":"Automatic"}</dd><dt>Sources</dt><dd>${esc(c.sources.join(", "))}</dd><dt>Pictures</dt><dd>${esc(c.visuals.join(", "))}</dd><dt>Voice</dt><dd>${esc(c.voice)}</dd></dl></div>`).join("")}</div>`;
 }
+
+/* ---------- Social (socialweb.py: Buffer accounts, which channels may get videos, and the calendar) ---------- */
+async function social(m){
+  if(m.dataset.social&&m.contains(document.activeElement)&&["INPUT","TEXTAREA"].includes(document.activeElement.tagName))return;  // never repaint over what is being typed
+  let d;try{d=await api("/api/social")}catch(e){return}
+  if(tab!=="social")return;
+  m.dataset.social="1";
+  const ticked=d.accounts.flatMap(a=>a.channels.filter(c=>c.on&&c.supported));
+  const draft=document.getElementById("soc_own"),keep=draft&&draft.dataset.ch===ticked.map(c=>c.id).join()&&(document.getElementById("soc_file")?.files.length||document.getElementById("soc_caption")?.value)?draft:null;
+  const typed=["soc_name","soc_key"].map(i=>[i,document.getElementById(i)?.value||""]);
+  const waits=d.waiting?` ${d.waiting} already in Buffer will still go out; delete them in Buffer to stop them.`:"";
+  const chan=(a,c)=>c.supported?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="tick grow"><input type="checkbox" data-a="${esc(a.id)}" data-c="${esc(c.id)}" ${c.on?"checked":""} onchange="socialChannel(this)"> ${esc(c.name)} <span class="mute">${esc(c.service)}</span></label><input aria-label="Posting times in UTC, commas between" class="soc_times" style="width:14ch" placeholder="09:00,18:00" value="${esc(c.time)}" data-a="${esc(a.id)}" data-c="${esc(c.id)}" onchange="socialChannel(this)"></div>`:`<div class="mute">${esc(c.name)} (${esc(c.service)}): not supported yet</div>`;
+  m.innerHTML=`<div class="head"><h1>Social</h1><p class="sub">TikTok and Instagram through your Buffer accounts. Only ticked channels get videos: one approved Short at each of its times (UTC, up to four a day, commas between). YouTube is shown here but is uploaded by Autopilot as before.</p></div>
+  <div class="panel pad" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="grow">${d.enabled?"Posting is on. Each channel gets one test post first.":"Posting is off: nothing new is sent."+waits}</span><button class="btn ${d.enabled?"danger":""}" id="soc_switch" onclick="socialPost('enabled',{on:${!d.enabled}})">${d.enabled?"Turn posting off":"Turn posting on"}</button></div>
+  <div class="sec livegrid">${d.accounts.map(a=>`<div class="panel pad stack" style="gap:10px"><h2>${esc(a.name)}</h2>${a.channels.filter(c=>d.troubles[c.id]).map(c=>`<div class="err">${esc(c.service)}: ${esc(d.troubles[c.id])}</div>`).join("")}${a.channels.map(c=>chan(a,c)).join("")||'<p class="mute">No channels in this Buffer account yet.</p>'}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn quiet sm" onclick="socialPost('account/refresh',{id:'${esc(a.id)}'})">Read channels again</button><button class="btn quiet sm" data-n="0" onclick="if(this.dataset.n==='1')socialPost('account/remove',{id:'${esc(a.id)}'});else{this.dataset.n='1';this.textContent='Press again to remove'+(${d.waiting}?' (posts already in Buffer stay there)':'')}">Remove account</button></div></div>`).join("")}
+  <div class="panel pad stack" style="gap:10px"><h2>Add a Buffer account</h2><label for="soc_name">Name</label><input id="soc_name" autocomplete="off" placeholder="Story channel"><label for="soc_key">API key</label><input id="soc_key" type="password" autocomplete="off"><p class="help">In Buffer: Settings, API, New key, with permission to post and to upload files (assets:write). The key is saved on this computer and never shown again.</p><div><button class="btn" onclick="socialPost('account/add',{name:document.getElementById('soc_name').value,key:document.getElementById('soc_key').value})">Add account</button></div></div></div>
+  <div class="sec"><h2>Your own post</h2><p class="sub">Your video and your words. It is sent only while posting is on, and at least 3 hours ahead. It goes to Buffer in the last three days before its time.</p><div class="panel pad stack" style="gap:10px" id="soc_own" data-ch="${esc(ticked.map(c=>c.id).join())}">${ticked.length?`<label for="soc_file">Video (mp4, up to 100 MB)</label><input id="soc_file" type="file" accept="video/mp4"><label for="soc_caption">Caption</label><textarea id="soc_caption" rows="4" maxlength="2200"></textarea><label for="soc_when">When (your computer's time)</label><input id="soc_when" type="datetime-local"><div style="display:flex;gap:14px;flex-wrap:wrap">${ticked.map(c=>`<label class="tick"><input type="checkbox" class="soc_to" value="${esc(c.id)}" checked> ${esc(c.service)} ${esc(c.name)}</label>`).join("")}</div><label class="tick"><input type="checkbox" id="soc_ai" checked> Made with AI (adds the platform's AI label)</label><div><button class="btn" id="soc_go" onclick="socialOwn(this)">Schedule this post</button></div>`:'<p class="mute">Tick a channel first.</p>'}</div></div>
+  <div class="sec"><h2>Next up</h2><p class="sub">Untick to keep a video off a channel.</p><div class="panel">${d.next.length?d.next.map(v=>`<div class="pad" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)"><span class="grow">${esc(v.title||v.slug)}</span>${v.channels.map(c=>`<label class="tick"><input type="checkbox" class="soc_skip" data-s="${esc(v.slug)}" data-c="${esc(c.id)}" ${c.on?"checked":""} onchange="socialPost('skip',{slug:this.dataset.s,channel:this.dataset.c,skip:!this.checked})"> ${esc(c.platform)} ${esc(c.name)}</label>`).join("")}</div>`).join(""):empty("calendar-check","No video waiting","Tick a channel to see which Shorts would go to it.")}</div></div>
+  <div class="sec"><h2>Calendar</h2><p class="sub">Times here are your computer's local time.</p><div id="soc_cal"></div></div>`;
+  socCal.rows=d.calendar;socialCalendar();
+  if(keep)document.getElementById("soc_own").replaceWith(keep);
+  for(const[i,v]of typed)if(v&&!m.dataset.sent)document.getElementById(i).value=v;
+  delete m.dataset.sent;
+}
+const socCal={view:"month",shift:0,rows:[]};
+function socialCalendar(){
+  const box=document.getElementById("soc_cal");if(!box)return;
+  const state={scheduled:["Scheduled","ok"],sent:["Sent","mute"],sending:["Sending","warn"],waiting:["Waiting","warn"],missed:["Missed","bad"],unknown:["Check it","bad"],failed:["Failed","bad"],error:["Failed","bad"],"on hold":["On hold","warn"]};
+  const week=socCal.view==="week",today=new Date();today.setHours(0,0,0,0);
+  const monday=x=>{const y=new Date(x);y.setDate(y.getDate()-(y.getDay()+6)%7);return y};
+  const anchor=week?new Date(today.getFullYear(),today.getMonth(),today.getDate()+7*socCal.shift):new Date(today.getFullYear(),today.getMonth()+socCal.shift,1);
+  const start=monday(anchor),days=[];
+  for(let i=0;i<(week?7:42);i++){const x=new Date(start);x.setDate(start.getDate()+i);days.push(x)}
+  if(!week&&days[35].getMonth()!==anchor.getMonth())days.length=35;
+  const inView=r=>{const x=new Date(r.due);return week?x>=start&&x<new Date(start.getFullYear(),start.getMonth(),start.getDate()+7):x.getMonth()===anchor.getMonth()&&x.getFullYear()===anchor.getFullYear()};
+  const rows=socCal.rows.filter(inView),clock=r=>new Date(r.due).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
+  const title=week?`Week of ${start.toLocaleDateString(undefined,{day:"numeric",month:"long"})}`:anchor.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  const cell=x=>{const mineRows=socCal.rows.filter(r=>new Date(r.due).toDateString()===x.toDateString());
+    return `<div class="socday${x.getTime()===today.getTime()?" today":""}${!week&&x.getMonth()!==anchor.getMonth()?" other":""}"><b>${x.getDate()}</b>${mineRows.map(r=>`<span class="socchip" title="${esc((r.title||r.slug)+": "+(state[r.state]||["Check it"])[0])}">${esc(clock(r))} ${esc(r.platform)}</span>`).join("")}</div>`};
+  box.innerHTML=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn quiet sm" aria-label="Earlier" onclick="socCal.shift--;socialCalendar()">‹</button><button class="btn quiet sm" onclick="socCal.shift=0;socialCalendar()">Today</button><button class="btn quiet sm" aria-label="Later" onclick="socCal.shift++;socialCalendar()">›</button><b class="grow" id="soc_title">${esc(title)}</b>${["month","week"].map(v=>`<button class="btn sm ${socCal.view===v?"":"quiet"}" id="soc_${v}" onclick="socCal.view='${v}';socCal.shift=0;socialCalendar()">${v==="month"?"Month":"Week"}</button>`).join("")}</div>
+  <div class="panel socgrid">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(n=>`<div class="sochead">${n}</div>`).join("")}${days.map(cell).join("")}</div>
+  <div class="panel" style="margin-top:12px">${rows.length?rows.map(r=>`<div class="pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)"><span class="mono">${esc(mine(r.due))}</span><span class="grow">${esc(r.title||r.slug)}<span class="mute"> ${esc(r.platform)}, ${esc(r.channel)}${r.why?": "+esc(r.why):""}</span></span>${badge(...(state[r.state]||["Check it","bad"]))}${r.cancel?`<button class="btn quiet sm" onclick="socialPost('own/cancel',{id:'${esc(r.cancel)}'})">${r.many?"Cancel on all channels":"Cancel"}</button>`:""}</div>`).join(""):empty("calendar-check","Nothing in this "+socCal.view,"Posts appear here once they are planned.")}</div>`;
+}
+async function socialOwn(btn){
+  const file=document.getElementById("soc_file").files[0],when=document.getElementById("soc_when").value,caption=document.getElementById("soc_caption").value,channels=[...document.querySelectorAll(".soc_to:checked")].map(x=>x.value);
+  if(!file||!when||!caption.trim()||!channels.length){toast("Choose a video, a caption, a time and a channel");return}
+  if(file.size>100*1024*1024){toast("The video must be at most 100 MB");return}
+  btn.disabled=true;
+  try{
+    const r=await(await fetch("/api/social/upload",{method:"POST",headers:{"Content-Type":"video/mp4"},body:file})).json();
+    if(r.error){toast(r.error);return}
+    await api("/api/social/own/add",{media:r.id,caption,when:new Date(when).toISOString(),channels,ai:document.getElementById("soc_ai").checked});
+    document.getElementById("soc_own").remove();document.activeElement?.blur();toast("Planned");social(document.getElementById("main"));
+  }finally{btn.disabled=false}
+}
+async function socialPost(what,body){const out=await api("/api/social/"+what,body);if(what==="account/add")document.getElementById("main").dataset.sent="1";toast(out.note||"Saved");document.activeElement?.blur();social(document.getElementById("main"))}
+function socialChannel(el){const row=el.closest("div"),box=row.querySelector('input[type="checkbox"]'),time=row.querySelector('input.soc_times');socialPost("channel",{account:el.dataset.a,channel:el.dataset.c,on:box.checked,time:time.value})}
 
 /* ---------- Downloads (the owner's own videos; the tool itself is mydownloads/ and runs on the owner's computer) ---------- */
 const DOWNLOADER="http://127.0.0.1:8923/";
