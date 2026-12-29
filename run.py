@@ -32,6 +32,7 @@
   python run.py channels         study your reference channels (top videos, themes) + proposals
   python run.py branding "NAME" "TAGLINE"   profile picture, banner and description in branding/
   python run.py approve NAME     mark a reviewed video as ready to hand off
+  python run.py google-trends    today's trending searches in the US, UK and Europe -> data/trends/google/
   python run.py fetch TASK       the download agent: e.g. fetch "8 clips of northern lights" -> licensed files and credits in library/
   python run.py film search WORDS | film make ID | film export NAME   public-domain films for the movie channel (films/)
   python run.py profiles       the channels (config/channels/) and the platforms each posts to
@@ -1320,6 +1321,14 @@ def main() -> None:
 
         out = branding.write_kit(config.ROOT / "branding", a[1], a[2] if len(a) > 2 else "Calm stories for quiet nights")
         print("\n".join(f"{k}: {v}" for k, v in out.items()))
+    elif a[0] == "google-trends":  # what people search for today in the US, UK and Europe (googletrends.py)
+        import googletrends
+
+        d = json.loads(googletrends.run().read_text())
+        for t in d["trends"][:20]:
+            print(f"  {t['search'][:50]:50} {','.join(t['geos']):18} ~{t['traffic']:,}")
+        for f in d["failed"]:
+            print(f"  NOT READ {f['geo']}: {f['error']}")
     elif a[0] == "fetch" and len(a) > 1:  # the download agent: a task in plain words -> licensed files, a manifest and credits in library/ (mediaagent.py)
         import mediaagent
 

@@ -61,3 +61,20 @@ def test_a_make_for_a_channel_that_does_not_make_that_format_or_does_not_exist_i
         run.channel_options("nope", "short")
     with pytest.raises(SystemExit, match="needs a channel id"):
         run._make_options(["x", "--channel"])
+
+
+def test_each_channels_own_reference_channels_join_the_study_once(tmp_path, monkeypatch):
+    import channelwatch
+    monkeypatch.setattr(channelwatch, "REF_FILE", tmp_path / "refs.json")
+    (tmp_path / "refs.json").write_text('["@shared", "@dup"]')
+    real = channelconfig.load_all
+    monkeypatch.setattr(channelconfig, "load_all", lambda: [{**p, "reference_channels": ["@dup", "https://www.youtube.com/@movieguy"]} if p.get("id") == "movie_explainer" else p for p in real()])
+    assert channelwatch.load_refs() == ["@shared", "@dup", "https://www.youtube.com/@movieguy"]
+    channelwatch.remove_ref("@shared")
+    assert json.loads((tmp_path / "refs.json").read_text()) == ["@dup"]  # a profile's channels are never copied into the shared file
+
+
+def test_a_reference_channel_that_is_not_a_youtube_channel_is_refused():
+    data = {**json.loads((channelconfig.DIR / "documentary.json").read_text()), "reference_channels": ["https://tiktok.com/@x"]}
+    with pytest.raises(channelconfig.ChannelConfigError, match="not a YouTube channel"):
+        channelconfig.validate(data, "x")

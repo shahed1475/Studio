@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import shutil
 from pathlib import Path
 
 import config
 import records
 
+SCHEMA_VERSION = 1  # docs/HANDOFF.md: bumped when a field of post.json or index.json changes meaning
 HANDOFF = config.ROOT / "handoff"
 TS = "%Y-%m-%dT%H:%M:%SZ"
 FILES = (("video.mp4", "video.mp4"), ("captions.srt", "captions.srt"))
@@ -101,7 +103,62 @@ def export(folder: Path, now: dt.datetime | None = None, force: bool = False, de
         shutil.rmtree(out)
     tmp.rename(out)
     records.merge(folder, {"exported_at": now.strftime(TS), "exported_to": str(out)})
+    write_index(dest or HANDOFF)
+    notify(out, post)
     return out
+
+
+def write_index(base: Path | None = None) -> Path:
+    """handoff/index.json: every package, newest publish time last, so a scheduler reads one file instead of walking the folders."""
+    import checkpoint
+
+    base = base or HANDOFF
+    rows = []
+    for p in sorted(base.glob("*/*/post.json")):
+        if p.parent.name.startswith("."):
+            continue
+        try:
+            post = json.loads(p.read_text())
+        except (OSError, ValueError):
+            continue
+        rows.append({"package": str(p.parent.relative_to(base)), "channel": post.get("channel"), "slug": post.get("slug"), "title": post.get("title"),
+                     "format": post.get("format"), "publish_at": post.get("publish_at"),
+                     "files": sorted(f.name for f in p.parent.iterdir() if f.is_file()),
+                     "platforms": [{"platform": x.get("platform"), "fits": x.get("fits")} for x in post.get("platforms", [])]})
+    rows.sort(key=lambda r: r["publish_at"] or "9999")
+    path = base / "index.json"
+    checkpoint.write_text_atomic(path, json.dumps({"version": SCHEMA_VERSION, "packages": rows}, indent=2, ensure_ascii=False))
+    return path
+
+
+def notify(package: Path, post: dict, post_fn=None, env=None) -> dict | None:
+    """Tell the owner's scheduler that a package is ready, when STUDIO_HANDOFF_WEBHOOK names its address. Signed with STUDIO_HANDOFF_SECRET when set
+    (header X-Studio-Signature: sha256=<hex HMAC of the body>). Never blocks the hand-off: a failure is logged and the package is still in the folder."""
+    import hashlib
+    import hmac
+    import os
+
+    env = env if env is not None else os.environ
+    url = (env.get("STUDIO_HANDOFF_WEBHOOK") or "").strip()
+    if not url:
+        return None
+    if not re.match(r"^(https://|http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/)", url):
+        return {"ok": False, "error": "STUDIO_HANDOFF_WEBHOOK must be https, or http on this computer"}
+    body = json.dumps({"event": "package.ready", "version": SCHEMA_VERSION, "package": str(package), "post": post}, ensure_ascii=False).encode()
+    headers = {"Content-Type": "application/json"}
+    secret = env.get("STUDIO_HANDOFF_SECRET") or ""
+    if secret:
+        headers["X-Studio-Signature"] = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    try:
+        if post_fn is None:
+            import requests
+
+            post_fn = requests.post
+        r = post_fn(url, data=body, headers=headers, timeout=15)
+        ok = 200 <= getattr(r, "status_code", 0) < 300
+        return {"ok": ok, "status": getattr(r, "status_code", None)}
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}"}
 
 
 def exported_today(out_dir: Path, now: dt.datetime) -> int:

@@ -14,6 +14,7 @@ Since 29 Dec 2026 the studio stops at a finished, approved video. The owner's ow
 - Autopilot runs `export` for an approved video once its final check (`prelaunch`) passed. By hand: `python run.py export <slug>` (`--force` writes the package again).
 - `handoff.py` writes `handoff/<channel>/<publish time>_<slug>/` with the video, the thumbnail, the vertical cover of a Short, the captions and a post file (title, description with the licence credits, tags, format, publish time, `made_with_ai: true`). The folder is written aside and renamed, so a reader never sees half a package.
 - The record gets `exported_at` and `exported_to`; a second export is refused unless forced.
+- `handoff/index.json` lists every package; with `STUDIO_HANDOFF_WEBHOOK` set, the scheduler is told by a signed POST. The format is in docs/HANDOFF.md.
 
 ## Never
 - Never post, upload or change anything on a platform from the studio. Publishing is the owner's platform's job.

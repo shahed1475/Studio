@@ -41,6 +41,17 @@ def validate(data: dict, name: str = "channel") -> dict:
 
 
 def _validate_optional(data: dict, name: str) -> None:
+    refs = data.get("reference_channels", [])
+    if not isinstance(refs, list) or any(not isinstance(r, str) for r in refs):
+        raise ChannelConfigError(f"{name}: 'reference_channels' is a list of YouTube channels (@name, a youtube.com/@name link or a UC... id)")
+    if refs:
+        import channelwatch
+
+        for r in refs:
+            try:
+                channelwatch.parse_ref(r)
+            except ValueError:
+                raise ChannelConfigError(f"{name}: {r!r} is not a YouTube channel (@name, a youtube.com/@name link or a UC... id)") from None
     if "look" in data and not (isinstance(data["look"], str) and data["look"].strip()):
         raise ChannelConfigError(f"{name}: 'look' must name a look (run.LOOKS)")
     if "name" in data and not (isinstance(data["name"], str) and data["name"].strip()):

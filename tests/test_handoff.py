@@ -86,3 +86,31 @@ def test_a_package_goes_into_its_channels_folder_and_names_the_platforms(tmp_pat
     post = json.loads((pkg / "post.json").read_text())
     assert post["channel"] == "viral_shorts" and {p["platform"] for p in post["platforms"]} == {"youtube", "facebook", "instagram", "tiktok"}
     assert all(t.startswith("#") for p in post["platforms"] for t in p["hashtags"])
+
+
+def test_an_index_lists_every_package_for_the_scheduler(out):
+    handoff.export(_video(out, "b", publish_at="2027-01-02T14:00:00Z"), NOW)
+    handoff.export(_video(out, "a", publish_at="2027-01-01T14:00:00Z"), NOW)
+    idx = json.loads((handoff.HANDOFF / "index.json").read_text())
+    assert idx["version"] == handoff.SCHEMA_VERSION
+    assert [r["slug"] if r["slug"] else r["package"] for r in idx["packages"]] and [r["publish_at"] for r in idx["packages"]] == ["2027-01-01T14:00:00Z", "2027-01-02T14:00:00Z"]
+    assert "video.mp4" in idx["packages"][0]["files"]
+
+
+def test_the_webhook_is_called_only_when_set_signed_and_never_blocks():
+    import hashlib
+    import hmac
+    sent = []
+
+    def post_fn(url, data, headers, timeout):
+        sent.append((url, data, headers))
+        return type("R", (), {"status_code": 204})()
+
+    assert handoff.notify(handoff.HANDOFF / "x", {"title": "t"}, post_fn=post_fn, env={}) is None and not sent
+    assert handoff.notify(handoff.HANDOFF / "x", {}, post_fn=post_fn, env={"STUDIO_HANDOFF_WEBHOOK": "http://evil.example/hook"})["ok"] is False and not sent
+    res = handoff.notify(handoff.HANDOFF / "x", {"title": "t"}, post_fn=post_fn, env={"STUDIO_HANDOFF_WEBHOOK": "http://localhost:3000/api/studio", "STUDIO_HANDOFF_SECRET": "s"})
+    url, body, headers = sent[0]
+    assert res == {"ok": True, "status": 204} and json.loads(body)["event"] == "package.ready"
+    assert headers["X-Studio-Signature"] == "sha256=" + hmac.new(b"s", body, hashlib.sha256).hexdigest()
+    boom = handoff.notify(handoff.HANDOFF / "x", {}, post_fn=lambda *a, **k: (_ for _ in ()).throw(OSError("down")), env={"STUDIO_HANDOFF_WEBHOOK": "https://s.example/h"})
+    assert boom == {"ok": False, "error": "OSError"}

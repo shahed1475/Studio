@@ -81,5 +81,6 @@
       ]
     }
   },
-  "env": {}
+  "env": {},
+  "reference_channels": []
 }
