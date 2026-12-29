@@ -1,0 +1,85 @@
+{
+  "id": "movie_explainer",
+  "name": "Movie explanation",
+  "kind": "movie_explainer",
+  "formats": [
+    "doc",
+    "short"
+  ],
+  "audience": "adults who want films explained, recapped and analysed",
+  "made_for_kids": false,
+  "language": "en",
+  "sources": [
+    "wikipedia",
+    "owner_media"
+  ],
+  "visuals": [
+    "ai_art",
+    "remotion_cards",
+    "owner_clips"
+  ],
+  "voice": "edge_tts_default",
+  "human_approval": true,
+  "licences": [
+    "cc0",
+    "public_domain",
+    "cc_by",
+    "cc_by_sa",
+    "owner"
+  ],
+  "limits": {
+    "videos_per_week": 7,
+    "daily_budget_usd": 0.0
+  },
+  "rules": [
+    "own_commentary_over_every_clip",
+    "owner_supplied_clips_only",
+    "no_full_scenes",
+    "spoiler_warning_first",
+    "disclose_ai_voice"
+  ],
+  "prompt_template": "prompts/movie_explainer_script.md",
+  "brand": {
+    "name": "",
+    "colors": [
+      "#0E0E10",
+      "#E50914"
+    ]
+  },
+  "platforms": {
+    "youtube": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#MovieExplained",
+        "#MovieRecap"
+      ]
+    },
+    "facebook": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#MovieRecap"
+      ]
+    },
+    "instagram": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#movierecap",
+        "#moviereview",
+        "#reels"
+      ]
+    },
+    "tiktok": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#movierecap",
+        "#movietok",
+        "#explained"
+      ]
+    }
+  },
+  "env": {}
+}

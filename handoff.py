@@ -1,7 +1,7 @@
 """Hand finished videos to the owner's own publishing platform (29 Dec 2026, the owner's order).
 
 The studio no longer sends anything to YouTube or any other site. When a video is approved and has passed its final check, Autopilot
-copies it into `handoff/<publish time>_<slug>/` with everything a publisher needs:
+copies it into `handoff/<channel>/<publish time>_<slug>/` with everything a publisher needs:
 
     video.mp4        the finished video
     thumbnail.jpg    the 16:9 thumbnail, when the video has one
@@ -44,6 +44,9 @@ def post_data(folder: Path, meta: dict) -> dict:
         description = compliance.final_description(meta)
     except Exception:  # a niche file that cannot be read must not lose the package: the plain description still carries the record's text
         description = str(meta.get("description", ""))
+    import channelconfig
+
+    profile = channelconfig.for_meta(meta)
     return {
         "slug": folder.name,
         "title": str(meta.get("title", "")),
@@ -51,7 +54,9 @@ def post_data(folder: Path, meta: dict) -> dict:
         "tags": [str(t) for t in meta.get("tags", [])],
         "format": records.format_of(meta, folder.name),
         "kind": meta.get("kind"),
-        "channel": meta.get("channel"),
+        "channel": meta.get("channel") or channelconfig.default_id(),
+        "channel_name": (profile or {}).get("name", ""),
+        "platforms": channelconfig.platforms(profile),  # where the owner's platform posts it, with each platform's account label and hashtags
         "publish_at": meta.get("publish_at"),
         "made_with_ai": True,  # honest synthetic-media disclosure: every platform asks for it
         "credits": meta.get("credits") or [],
@@ -70,7 +75,9 @@ def export(folder: Path, now: dt.datetime | None = None, force: bool = False, de
         raise NotReady(f"{folder.name} has no video.mp4")
     if meta.get("exported_at") and not force:
         return Path(meta.get("exported_to") or "")
-    base = dest or HANDOFF
+    import channelconfig
+
+    base = (dest or HANDOFF) / str(meta.get("channel") or channelconfig.default_id())  # one folder per channel
     out = base / _package_name(folder.name, meta.get("publish_at"))
     tmp = base / f".{out.name}.part"  # written aside, then renamed: a publisher never sees half a package
     if tmp.exists():

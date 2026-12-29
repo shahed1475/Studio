@@ -32,7 +32,8 @@
   python run.py channels         study your reference channels (top videos, themes) + proposals
   python run.py branding "NAME" "TAGLINE"   profile picture, banner and description in branding/
   python run.py approve NAME     mark a reviewed video as ready to hand off
-  python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<time>_<name>/)
+  python run.py profiles       the channels (config/channels/) and the platforms each posts to
+  python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<channel>/<time>_<name>/)
   python run.py list             show videos and their status
 
 Agents and checks:
@@ -1286,6 +1287,15 @@ def main() -> None:
 
         out = branding.write_kit(config.ROOT / "branding", a[1], a[2] if len(a) > 2 else "Calm stories for quiet nights")
         print("\n".join(f"{k}: {v}" for k, v in out.items()))
+    elif a[0] == "profiles":  # the channels this studio makes videos for (config/channels/*.json) and where each one posts
+        import channelconfig
+
+        for p in channelconfig.load_all():
+            if "error" in p:
+                print(f"  BROKEN {p['id']}: {p['error']}")
+            else:
+                plats = ", ".join(x["platform"] + (f" ({x['account']})" if x["account"] else "") for x in channelconfig.platforms(p)) or "none"
+                print(f"  {p['id']:16} {p.get('name', p['id'])} | {p.get('kind', '-')} | {'/'.join(p.get('formats', []))} | posts to: {plats}")
     elif a[0] == "channels":
         import channelwatch
 

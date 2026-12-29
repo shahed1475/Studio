@@ -40,7 +40,7 @@ A studio that researches, writes, voices, illustrates, renders, reviews and sche
 - A successful ffmpeg exit code is not proof of content quality. Look at frames (`videoinspect.py`) and say what was and was not seen.
 
 ## E. Publishing (changed 29 Dec 2026, owner's order)
-- The studio no longer uploads or posts anywhere. Its last step is the hand-off (`handoff.py`, `run.py export NAME`, skill `studio-handoff`): an approved video that passed its final check is written to `handoff/<publish time>_<slug>/` (video, thumbnail, Short cover, captions, `post.json` with title, description and licence credits, `made_with_ai: true`). The owner's own platform posts it to YouTube, Facebook, Instagram or TikTok.
+- The studio no longer uploads or posts anywhere. Its last step is the hand-off (`handoff.py`, `run.py export NAME`, skill `studio-handoff`): an approved video that passed its final check is written to `handoff/<channel>/<publish time>_<slug>/` (video, thumbnail, Short cover, captions, `post.json` with title, description and licence credits, `made_with_ai: true`). The owner's own platform posts it to YouTube, Facebook, Instagram or TikTok.
 - `upload.py` keeps only the YouTube sign-in, for reading analytics, comments and the channel. Never add code that uploads, publishes, deletes or changes a video or channel setting.
 - Older agents that act on videos already on YouTube (`recheck`, `guardian`, `titletest`, `safety`) only touch records with a `video_id`; hand-off records have none. They are candidates for removal (the owner decides).
 - Every video still goes through the reviewer and the final check before it is handed off. The 24-hour review window and auto-approve stay the owner's settings.

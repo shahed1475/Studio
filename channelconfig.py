@@ -8,8 +8,13 @@ import config
 DIR = config.ROOT / "config" / "channels"
 REQUIRED = {"id": str, "audience": str, "made_for_kids": bool, "language": str, "sources": list, "visuals": list, "voice": str, "human_approval": bool,
             "limits": dict, "rules": list, "prompt_template": str, "env": dict}
-KNOWN_SOURCES = {"wikipedia", "github_api", "official_data"}
-KNOWN_VISUALS = {"archive_images", "ai_art", "remotion_cards", "cartoon_scenes"}
+KNOWN_SOURCES = {"wikipedia", "github_api", "official_data", "wikimedia_commons", "internet_archive", "pixabay", "nasa", "owner_media"}
+KNOWN_VISUALS = {"archive_images", "ai_art", "remotion_cards", "cartoon_scenes", "real_footage", "owner_clips", "public_domain_film", "blender_scenes"}
+# Optional keys (29 Dec 2026, one studio for several channels on several platforms). A profile without them behaves as before.
+KINDS = {"documentary", "movie_explainer", "viral_shorts", "movie", "cartoon", "series", "explainer", "ugc", "gaming"}
+FORMATS = {"doc", "short", "film", "episode"}
+PLATFORMS = {"youtube", "facebook", "instagram", "tiktok", "x", "threads", "pinterest"}
+LICENCES = {"cc0", "public_domain", "cc_by", "cc_by_sa", "nasa", "pixabay", "owner"}  # "owner": the owner's own material, which the owner vouches for
 
 
 class ChannelConfigError(ValueError):
@@ -31,7 +36,54 @@ def validate(data: dict, name: str = "channel") -> dict:
         raise ChannelConfigError(f"{name}: 'env' holds variable NAMES in capitals, never values")
     if not (config.ROOT / data["prompt_template"]).is_file():
         raise ChannelConfigError(f"{name}: prompt template {data['prompt_template']} not found")
+    _validate_optional(data, name)
     return data
+
+
+def _validate_optional(data: dict, name: str) -> None:
+    if "name" in data and not (isinstance(data["name"], str) and data["name"].strip()):
+        raise ChannelConfigError(f"{name}: 'name' must be a non-empty text")
+    if "kind" in data and data["kind"] not in KINDS:
+        raise ChannelConfigError(f"{name}: unknown kind {data['kind']!r} (one of {', '.join(sorted(KINDS))})")
+    if "formats" in data and (not isinstance(data["formats"], list) or not data["formats"] or set(data["formats"]) - FORMATS):
+        raise ChannelConfigError(f"{name}: 'formats' must list some of {', '.join(sorted(FORMATS))}")
+    if "licences" in data and (not isinstance(data["licences"], list) or set(data["licences"]) - LICENCES):
+        raise ChannelConfigError(f"{name}: 'licences' may only list {', '.join(sorted(LICENCES))}")
+    plats = data.get("platforms", {})
+    if not isinstance(plats, dict) or set(plats) - PLATFORMS:
+        raise ChannelConfigError(f"{name}: 'platforms' maps platform names ({', '.join(sorted(PLATFORMS))}) to their settings")
+    for plat, cfg in plats.items():
+        if not isinstance(cfg, dict) or not isinstance(cfg.get("enabled", True), bool):
+            raise ChannelConfigError(f"{name}: platform {plat} needs a settings object with enabled true or false")
+        tags = cfg.get("hashtags", [])
+        if not isinstance(tags, list) or any(not (isinstance(t, str) and t.startswith("#") and " " not in t) for t in tags):
+            raise ChannelConfigError(f"{name}: hashtags for {plat} must be words starting with #")
+    brand = data.get("brand", {})
+    if not isinstance(brand, dict) or any(not isinstance(c, str) or not c.startswith("#") for c in brand.get("colors", [])):
+        raise ChannelConfigError(f"{name}: 'brand' is an object; its colors are hex codes like #14121C")
+
+
+def default_id() -> str:
+    """The channel a video belongs to when its record names none: STUDIO_CHANNEL, else "documentary" (the studio's original channel)."""
+    import os
+
+    return (os.getenv("STUDIO_CHANNEL") or "documentary").strip() or "documentary"
+
+
+def for_meta(meta: dict) -> dict | None:
+    """The profile of the channel a video record belongs to, or None when it cannot be read (a hand-off never fails on a profile)."""
+    try:
+        return load(str(meta.get("channel") or default_id()))
+    except ChannelConfigError:
+        return None
+
+
+def platforms(profile: dict | None) -> list[dict]:
+    """The platforms this channel posts to, enabled ones only: [{"platform", "account", "hashtags"}]."""
+    if not profile:
+        return []
+    return [{"platform": p, "account": str(c.get("account", "")), "hashtags": list(c.get("hashtags", []))}
+            for p, c in sorted((profile.get("platforms") or {}).items()) if c.get("enabled", True)]
 
 
 def load(channel_id: str) -> dict:

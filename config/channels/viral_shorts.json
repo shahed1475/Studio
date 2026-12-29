@@ -1,0 +1,87 @@
+{
+  "id": "viral_shorts",
+  "name": "Viral shorts (copyright-free footage)",
+  "kind": "viral_shorts",
+  "formats": [
+    "short"
+  ],
+  "audience": "short-form viewers who like amazing nature, space, science and history moments",
+  "made_for_kids": false,
+  "language": "en",
+  "sources": [
+    "wikimedia_commons",
+    "internet_archive",
+    "nasa",
+    "pixabay"
+  ],
+  "visuals": [
+    "real_footage",
+    "remotion_cards"
+  ],
+  "voice": "edge_tts_default",
+  "human_approval": false,
+  "licences": [
+    "cc0",
+    "public_domain",
+    "cc_by",
+    "cc_by_sa",
+    "nasa",
+    "pixabay"
+  ],
+  "limits": {
+    "videos_per_week": 14,
+    "daily_budget_usd": 0.0
+  },
+  "rules": [
+    "licence_recorded_for_every_clip",
+    "credits_in_description",
+    "no_reuploads_of_other_creators",
+    "disclose_ai_voice"
+  ],
+  "prompt_template": "prompts/viral_shorts_script.md",
+  "brand": {
+    "name": "",
+    "colors": [
+      "#101820",
+      "#FEE715"
+    ]
+  },
+  "platforms": {
+    "youtube": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#Shorts",
+        "#Amazing",
+        "#DidYouKnow"
+      ]
+    },
+    "facebook": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#Reels",
+        "#Amazing"
+      ]
+    },
+    "instagram": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#reels",
+        "#amazing",
+        "#didyouknow"
+      ]
+    },
+    "tiktok": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#fyp",
+        "#amazing",
+        "#didyouknow"
+      ]
+    }
+  },
+  "env": {}
+}

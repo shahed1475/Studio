@@ -47,7 +47,7 @@ Settings, **AI models**: paste an OpenRouter key (it is saved in settings.json, 
 .venv/bin/python run.py batch 3           # make 3 videos -> output/<name>/video.mp4
 .venv/bin/python run.py list
 .venv/bin/python run.py approve <name>    # after you watched it
-.venv/bin/python run.py export <name>     # hand it to your publishing platform: handoff/<time>_<name>/
+.venv/bin/python run.py export <name>     # hand it to your publishing platform: handoff/<channel>/<time>_<name>/
 ```
 
 ## One-time setup

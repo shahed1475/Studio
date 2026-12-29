@@ -1,0 +1,93 @@
+{
+  "id": "documentary",
+  "name": "Documentary (The Sleeping Library / Gloamtale)",
+  "kind": "documentary",
+  "formats": [
+    "doc",
+    "short"
+  ],
+  "audience": "US and European adults who like calm, well-sourced history, legends and mysteries",
+  "made_for_kids": false,
+  "language": "en",
+  "sources": [
+    "wikipedia",
+    "wikimedia_commons",
+    "internet_archive",
+    "nasa",
+    "pixabay"
+  ],
+  "visuals": [
+    "archive_images",
+    "real_footage",
+    "ai_art",
+    "blender_scenes"
+  ],
+  "voice": "edge_tts_default",
+  "human_approval": false,
+  "licences": [
+    "cc0",
+    "public_domain",
+    "cc_by",
+    "cc_by_sa",
+    "nasa",
+    "pixabay"
+  ],
+  "limits": {
+    "videos_per_week": 7,
+    "daily_budget_usd": 3.5
+  },
+  "rules": [
+    "source_grounded_script",
+    "claim_ledger",
+    "credits_in_description",
+    "disclose_ai_voice"
+  ],
+  "prompt_template": "prompts/documentary_script.md",
+  "brand": {
+    "name": "Gloamtale",
+    "folder": "branding/gloamtale",
+    "colors": [
+      "#1B1A2E",
+      "#E8C07A"
+    ]
+  },
+  "platforms": {
+    "youtube": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#History",
+        "#Mystery",
+        "#Folklore"
+      ]
+    },
+    "facebook": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#History",
+        "#Documentary"
+      ]
+    },
+    "instagram": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#history",
+        "#mystery",
+        "#folklore",
+        "#reels"
+      ]
+    },
+    "tiktok": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#history",
+        "#mystery",
+        "#storytime"
+      ]
+    }
+  },
+  "env": {}
+}

@@ -74,3 +74,15 @@ def test_the_post_text_keeps_the_licence_credits_and_the_ai_note(tmp_path, monke
     d = _video(tmp_path)
     post = handoff.post_data(d, json.loads((d / "meta.json").read_text()))
     assert "Footage and image credits:" in post["description"] and post["made_with_ai"] is True and post["format"] == "doc"
+
+
+def test_a_package_goes_into_its_channels_folder_and_names_the_platforms(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "OUT", tmp_path / "output")
+    monkeypatch.setattr(handoff, "HANDOFF", tmp_path / "handoff")
+    import compliance
+    monkeypatch.setattr(compliance, "final_description", lambda meta: meta["description"])
+    pkg = handoff.export(_video(config.OUT, "film", channel="viral_shorts"), NOW)
+    assert pkg.parent.name == "viral_shorts"
+    post = json.loads((pkg / "post.json").read_text())
+    assert post["channel"] == "viral_shorts" and {p["platform"] for p in post["platforms"]} == {"youtube", "facebook", "instagram", "tiktok"}
+    assert all(t.startswith("#") for p in post["platforms"] for t in p["hashtags"])
