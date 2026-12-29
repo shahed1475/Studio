@@ -34,7 +34,7 @@ JOBS: dict[str, dict] = {}
 JOB_LOCK = threading.Lock()
 YT_STATE = {"connecting": False, "error": ""}
 AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot"}  # jobs that spend the user's AI key
-ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export"}
+ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch"}
 
 
 # ---------- settings ----------

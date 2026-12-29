@@ -20,6 +20,9 @@ One file per channel in `config/channels/`: what it makes, the licences it may u
 
 Platform limits live in `config/platforms.json`; edit them when a platform changes its rules.
 
+## Download agent
+`python run.py fetch "8 clips of northern lights"` (or "12 photos of Roman coins", or "the film The General") reads the task by fixed rules, searches the free libraries through their own search systems, downloads only files whose licence passes `licences.py`, and saves them in `library/<date>-<subject>/` with `manifest.json` (address, licence, credit, hash) and `credits.txt`. It refuses other creators' and streaming services' videos and any address it is given to copy from.
+
 ## Dashboard
 ```
 ./start.sh     # opens http://studio.localhost:8913
