@@ -43,23 +43,26 @@ def test_news_never_scheduled_even_if_pass():
     assert ("schedule", "n") not in plan(state([vid("n", verdict="pass", source="news")]))
 
 
-def test_upload_only_inside_lead_window():
+def test_a_checked_video_is_handed_off_whenever_its_final_check_passed():
+    """29 Dec 2026: the studio no longer uploads; posting at publish_at is the owner's platform's job, so there is no lead window and no daily cap."""
     far = vid(verdict="pass", approved=True, publish_at=iso(NOW + timedelta(hours=3)))
-    near = vid(verdict="pass", approved=True, publish_at=iso(NOW + timedelta(hours=1)))
-    assert ("upload", "v") not in plan(state([far]))
-    assert ("upload", "v") in plan(state([near]))
+    unchecked = vid(verdict="pass", approved=True, publish_at=iso(NOW + timedelta(hours=1)), prelaunch_ok=False)
+    done = vid(verdict="pass", approved=True, publish_at=iso(NOW + timedelta(hours=3)), exported=True)
+    assert ("export", "v") in plan(state([far]))
+    assert ("export", "v") not in plan(state([unchecked]))
+    assert ("export", "v") not in plan(state([done]))
 
 
 def test_past_publish_time_is_rescheduled_not_uploaded():
     late = vid(verdict="pass", approved=True, publish_at=iso(NOW - timedelta(hours=1)))
     acts = plan(state([late]))
-    assert ("schedule", "v") in acts and ("upload", "v") not in acts
+    assert ("schedule", "v") in acts and ("export", "v") not in acts
 
 
-def test_no_upload_when_cap_reached_or_not_connected():
+def test_the_hand_off_needs_no_youtube_login_and_no_daily_upload_count():
     near = vid(verdict="pass", approved=True, publish_at=iso(NOW + timedelta(hours=1)))
-    assert ("upload", "v") not in plan(state([near], uploads_today=1))
-    assert ("upload", "v") not in plan(state([near], connected=False))
+    assert ("export", "v") in plan(state([near], uploads_today=1))
+    assert ("export", "v") in plan(state([near], connected=False))
 
 
 def test_held_and_failed_videos_are_skipped():
@@ -358,12 +361,12 @@ def test_a_scheduled_video_gets_its_final_check_when_the_review_window_opens_and
     due = vid("due", verdict="pass", approved=True, approved_by="reviewer-agent", publish_at=near, prelaunch_ok=False)
     later = vid("later", verdict="pass", approved=True, approved_by="reviewer-agent", publish_at=far, prelaunch_ok=False)
     acts = plan(state([due, later]))
-    assert ("prelaunch", "due") in acts and ("prelaunch", "later") not in acts and ("upload", "due") not in acts
+    assert ("prelaunch", "due") in acts and ("prelaunch", "later") not in acts and ("export", "due") not in acts
     checked = {**due, "prelaunch_ok": True, "publish_at": iso(NOW + timedelta(hours=1))}
-    assert ("upload", "due") in plan(state([checked])) and ("prelaunch", "due") not in plan(state([checked]))
+    assert ("export", "due") in plan(state([checked])) and ("prelaunch", "due") not in plan(state([checked]))
     soon_unchecked = {**due, "publish_at": iso(NOW + timedelta(hours=1))}
     acts = plan(state([soon_unchecked]))
-    assert ("prelaunch", "due") in acts and ("upload", "due") not in acts  # no upload without a passed final check
+    assert ("prelaunch", "due") in acts and ("export", "due") not in acts  # no upload without a passed final check
 
 
 def test_a_failed_final_check_pulls_a_reviewer_approved_video_back_but_never_one_you_approved(tmp_path, monkeypatch):
@@ -409,7 +412,7 @@ def test_no_polish_close_to_the_slot_without_a_warning_or_when_the_daily_cap_is_
 def test_a_video_with_an_open_facts_warning_is_never_approved_scheduled_prechecked_or_uploaded():
     for pub in (None, iso(NOW + timedelta(hours=20)), iso(NOW + timedelta(hours=10))):
         acts = plan(state([vid(verdict="pass", approved=True, polish_wanted=False, facts_open=True, prelaunch_ok=True, publish_at=pub)]))  # already polished, still warned
-        assert not [a for a in acts if a[0] in ("approve", "schedule", "prelaunch", "upload", "polish")]
+        assert not [a for a in acts if a[0] in ("approve", "schedule", "prelaunch", "export", "polish")]
     assert ("approve", "v") in plan(state([vid(verdict="pass", approved=False, facts_open=False)]))  # a clean pass goes on as before
 
 
@@ -501,7 +504,7 @@ def test_no_new_video_is_started_when_the_balance_cannot_pay_for_one_but_repairs
     assert ("make", None) not in plan(state([], credit_left=autopilot.MIN_CREDIT_TO_MAKE - 0.01))
     assert ("make_short", None) not in plan(state([], credit_left=0.5)) and ("make_clip", None) not in plan(state([], credit_left=0.5, clippable=1))
     near = vid(verdict="pass", approved=True, publish_at=iso(NOW + timedelta(hours=1)))
-    assert ("upload", "v") in plan(state([near], credit_left=0.2))  # an upload costs nothing
+    assert ("export", "v") in plan(state([near], credit_left=0.2))  # an upload costs nothing
 
 
 def test_a_video_that_has_cost_more_than_its_limit_is_not_repaired_again_and_the_owner_is_told_once():
@@ -548,7 +551,7 @@ def test_no_new_video_is_planned_while_a_user_studios_storage_is_full():
     assert ("make", None) in plan(state([], storage_full=False))
     assert ("make", None) not in plan(state([], storage_full=True)) and ("make_short", None) not in plan(state([], storage_full=True))
     near = vid(verdict="pass", approved=True, publish_at=iso(NOW + timedelta(hours=1)))
-    assert ("upload", "v") in plan(state([near], storage_full=True))  # what exists still goes out
+    assert ("export", "v") in plan(state([near], storage_full=True))  # what exists still goes out
 
 
 def test_finish_video_that_cannot_save_its_record_is_an_error_in_the_tick_not_a_crash(tmp_path, monkeypatch):
@@ -589,10 +592,10 @@ def test_a_high_count_holds_new_shorts_but_never_the_documentary_schedule_and_re
     assert ("schedule", "ready-doc") in ok and ("schedule", "ready-short") in ok and any(d.startswith("make") for d, _ in ok)
     for level in ("watch", "act"):                                                                                    # by count alone, at either level
         got = acts(level)
-        assert ("schedule", "ready-doc") in got and ("schedule", "ready-short") not in got and ("upload", "planned") in got
+        assert ("schedule", "ready-doc") in got and ("schedule", "ready-short") not in got and ("export", "planned") in got
         assert not any(d in ("make_short", "make_clip") for d, _ in got) and any(d == "make" for d, _ in got)        # a documentary may still be made
     rep = acts("act", platform_content_act=True)                                                                      # repetition signals: nothing new at all
-    assert not any(d.startswith("make") or d == "schedule" for d, _ in rep) and ("upload", "planned") in rep
+    assert not any(d.startswith("make") or d == "schedule" for d, _ in rep) and ("export", "planned") in rep
     _plan_with("act", vids)
     assert sum("holding back new Shorts" in e["title"] for e in agentlog.recent(20)) == 1                             # one notice a day, not one per pass
 
@@ -624,7 +627,7 @@ def test_a_polish_outcome_becomes_a_lesson(tmp_path, monkeypatch):
 def test_a_video_the_owner_approved_goes_on_when_only_the_paid_ai_review_could_not_run_but_an_unapproved_one_still_waits_for_the_review():
     mine = vid("mine", approved=True, approved_by="you", unreviewed=True, verdict=None, publish_at=None)
     assert ("review", "mine") not in plan(state([mine], credit_left=0.2))  # not sent back to a review that cannot be paid
-    assert ("schedule", "mine") in plan(state([mine], credit_left=0.2)) or ("upload", "mine") in plan(state([mine], credit_left=0.2))
+    assert ("schedule", "mine") in plan(state([mine], credit_left=0.2)) or ("export", "mine") in plan(state([mine], credit_left=0.2))
     other = vid("other", approved=False, unreviewed=True, verdict=None)
     assert ("review", "other") in plan(state([other], credit_left=0.2))  # no approval of yours: it waits for the AI review as before
     agent = vid("agent", approved=True, approved_by="reviewer-agent", unreviewed=True, verdict=None)

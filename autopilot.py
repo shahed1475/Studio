@@ -124,7 +124,7 @@ def dashboard_busy(job_file: Path = JOB_FILE) -> bool:
 
 
 WRONG_PICTURES = 2  # sampled frames showing the wrong place, person or period that hold a video back
-FINISHING = ("review", "approve", "prelaunch", "schedule", "upload")
+FINISHING = ("review", "approve", "prelaunch", "schedule", "export")
 MAX_ROUNDS = 8  # videos looked at in one tick, when each repair is quick
 DOC_COST_ESTIMATE = 1.3   # dollars: a documentary cost $1.04 to $1.10 to make; the margin covers one repair
 SHORT_COST_ESTIMATE = 0.3  # a Short or a clip cost $0.01 to $0.14
@@ -193,14 +193,11 @@ def plan_actions(state: dict, cfg: dict, now: dt.datetime, skip=()) -> list[dict
     if not cfg["enabled"] or state["busy"]:
         return []
     acts = []
-    total = state["uploads_today"]
-    by_fmt = dict(state.get("uploads_by_format") or {"doc": state["uploads_today"]})
-    lead = dt.timedelta(hours=cfg["upload_lead_hours"])
     stuck = {"doc": 0, "short": 0}  # reviewed, repaired as far as the fixer can, and still not good enough: they wait for the owner
     polishable = []                 # passed videos with a facts warning, edited before they are approved: only the soonest is worked on per tick
     fixable = []                    # broken videos that still have repair tries left: one of them is worked on at a time, and nothing new is made meanwhile
     for v in state["videos"]:
-        if v["video_id"] or v["hold"] or v["fails"] >= MAX_FAILS:
+        if v["video_id"] or v.get("exported") or v["hold"] or v["fails"] >= MAX_FAILS:  # handed off (or uploaded by the old studio): the owner's platform has it
             continue
         fmt = v.get("format") or "doc"
         by_you = v["approved"] and v.get("approved_by") == "you"
@@ -227,18 +224,14 @@ def plan_actions(state: dict, cfg: dict, now: dt.datetime, skip=()) -> list[dict
                 continue  # the owner wants nothing with an open invented-facts warning approved, scheduled or uploaded: it waits for a polish, or for the owner
             if auto_approves(cfg) and not v["approved"] and v["verdict"] == "pass":
                 acts.append({"do": "approve", "slug": v["slug"]})  # reviewed earlier (by hand or by the fixer): the reviewer's pass counts
-            cap = cfg["shorts_per_day"] if fmt == "short" else cfg["uploads_per_day"]
             if cfg.get("pause_scheduling"):
-                continue  # the owner paused scheduling (30 Oct 2026): nothing is given a slot or sent to YouTube; making, fixing and approving go on
+                continue  # the owner paused scheduling (30 Oct 2026): nothing is given a slot or handed off; making, fixing and approving go on
             if pub is None or pub <= now + dt.timedelta(minutes=10):
                 acts.append({"do": "schedule", "slug": v["slug"]})
             elif v["approved"] and not v.get("prelaunch_ok") and pub - now <= dt.timedelta(hours=cfg["review_window_hours"] + prelaunch.WINDOW_EXTRA_HOURS):
-                acts.append({"do": "prelaunch", "slug": v["slug"]})  # the final check, when the review window opens; the upload waits for it
-            elif (v["approved"] and state["connected"] and by_fmt.get(fmt, 0) < cap and v.get("prelaunch_ok")
-                  and total < config.MAX_UPLOADS_PER_DAY and pub - lead <= now):
-                acts.append({"do": "upload", "slug": v["slug"]})
-                by_fmt[fmt] = by_fmt.get(fmt, 0) + 1
-                total += 1
+                acts.append({"do": "prelaunch", "slug": v["slug"]})  # the final check, when the review window opens; the hand-off waits for it
+            elif v["approved"] and v.get("prelaunch_ok"):
+                acts.append({"do": "export", "slug": v["slug"]})  # 29 Dec 2026: the studio no longer posts; the owner's platform takes the package and posts at publish_at
     if polishable:
         acts.append({"do": "polish", "slug": min(polishable)[1]})
     targets = planner.repair_targets(cfg, state["videos"], now)  # only drafts that take a slot which is due are worked on; the rest stay parked
@@ -308,8 +301,8 @@ def _winner_due(cfg: dict, now: dt.datetime) -> bool:
 
 def build_state(now: dt.datetime, cfg: dict) -> dict:
     import fixer
+    import handoff
     import llm
-    import upload
 
     try:
         cap = cfg.get("daily_budget_usd", llm.load_config()["daily_budget_usd"])
@@ -333,7 +326,7 @@ def build_state(now: dt.datetime, cfg: dict) -> dict:
             "verdict": None if any(c["name"] == "llm_review" and not c["ok"] for c in (d.get("review") or {}).get("checks", [])) else (d.get("review") or {}).get("verdict"),
             "hold": bool(d.get("hold")),
             "approved_by": d.get("approved_by"), "fix_attempts": d.get("fix_attempts", 0), "gave_up": bool(d.get("fix_gave_up")), "cost": llm.video_cost(m.parent.name), "cost_alerted": bool(d.get("cost_alerted")), "fix_limit": fixer.attempt_limit((d.get("review") or {}).get("checks", [])),
-            "video_id": d.get("video_id"), "publish_at": d.get("publish_at") or ((d.get("upload_check") or {}).get("publishAt") if d.get("video_id") and not d.get("taken_back") and not d.get("hold") else None),
+            "video_id": d.get("video_id"), "exported": bool(d.get("exported_at")), "publish_at": d.get("publish_at") or ((d.get("upload_check") or {}).get("publishAt") if d.get("video_id") and not d.get("taken_back") and not d.get("hold") else None),
             "fails": d.get("autopilot_fails", 0),
             "prelaunch_ok": bool((d.get("prelaunch") or {}).get("ok")),
             "facts_open": d.get("approved_by") != "you" and bool(fixer.watch_problems((d.get("review") or {}).get("checks", []))),
@@ -341,13 +334,6 @@ def build_state(now: dt.datetime, cfg: dict) -> dict:
             "workable": _workable(d, cfg, m.parent.name),
             "blocking": len(failing_names(d)), "problems": failing_names(d), "title": d.get("title", ""),
         })
-    by_fmt: dict = {}
-    day = now.astimezone(dt.timezone.utc).strftime("%Y-%m-%d")
-    for m in config.OUT.glob("*/meta.json"):
-        d = json.loads(m.read_text())
-        if str(d.get("uploaded_at", "")).startswith(day) and not d.get("hold"):  # a held upload will not go public: it does not use up the day's pace
-            kind = records.format_of(d, m.parent.name)
-            by_fmt[kind] = by_fmt.get(kind, 0) + 1
     queue = json.loads(config.TOPICS_FILE.read_text()) if config.TOPICS_FILE.exists() else []
     news = json.loads(NEWS_QUEUE.read_text()) if NEWS_QUEUE.exists() else []
     try:
@@ -359,8 +345,8 @@ def build_state(now: dt.datetime, cfg: dict) -> dict:
         platform_level, platform_why, platform_content = "ok", "", False
     return {
         "platform_level": platform_level, "platform_why": platform_why, "platform_content_act": platform_content,
-        "queue_len": len(queue), "connected": upload.SECRET.exists() and upload.TOKEN.exists(), "busy": dashboard_busy(),
-        "uploads_today": upload.uploads_today(config.OUT, now), "uploads_by_format": by_fmt,
+        "queue_len": len(queue), "busy": dashboard_busy(),
+        "exported_today": handoff.exported_today(config.OUT, now),
         "news_pending": sum(1 for n in news if n.get("status") == "queued"), "videos": videos,
         "clippable": __import__("clipper").clippable(), "winner_due": _winner_due(cfg, now), "spend_ok": spend_ok, "cap_left": cap_left, "credit_left": credit_left, "free_only": llm.free_only(), "storage_full": _storage_full(), "low_memory": __import__("checkpoint").memory_short(),
     }
@@ -614,21 +600,23 @@ def free_slot(slug: str, fmt: str, cfg: dict, now: dt.datetime) -> dt.datetime |
     return None
 
 
-def do_upload(slug, cfg, now):
+def do_export(slug, cfg, now):
+    """Hand one approved, finally-checked video to the owner's publishing platform (handoff.py). Nothing is sent anywhere."""
+    import handoff
     import policyclass
-    import upload
 
     if cfg.get("pause_scheduling"):
         return PAUSED
     if policyclass.hold_active():
-        return {"skipped": "policy hold: a YouTube rule page changed and the owner has not released it"}
-
-    _, meta = _meta(slug)
+        return {"skipped": "policy hold: a platform rule page changed and the owner has not released it"}
     twin = _twin(slug)
     if twin:
-        hold_duplicate(slug, twin, now)  # caught at the last moment: never send a second video on one story
+        hold_duplicate(slug, twin, now)  # caught at the last moment: never hand off a second video on one story
         return {"skipped": "duplicate"}
-    upload.upload(config.OUT / slug, "private", meta["publish_at"])
+    try:
+        return {"exported_to": str(handoff.export(config.OUT / slug, now))}
+    except handoff.NotReady as e:
+        return {"skipped": str(e)}
 
 
 def do_ideas(slug, cfg, now):
@@ -709,7 +697,7 @@ def do_cost_stop(slug, cfg, now):
                    "It waits for you: approve it as it is, ask for one more try, or set it aside.", notify=True, now=now)
 
 
-EXECUTORS = {"cost_stop": do_cost_stop, "prelaunch": do_prelaunch, "review": do_review, "approve": do_approve, "fix": do_fix, "polish": do_polish, "schedule": do_schedule, "upload": do_upload,
+EXECUTORS = {"cost_stop": do_cost_stop, "prelaunch": do_prelaunch, "review": do_review, "approve": do_approve, "fix": do_fix, "polish": do_polish, "schedule": do_schedule, "export": do_export,
              "ideas": do_ideas, "make": do_make, "make_short": do_make_short, "make_clip": do_make_clip, "make_news": do_make_news}
 
 

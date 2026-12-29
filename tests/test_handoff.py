@@ -1,0 +1,76 @@
+"""The studio's last step since 29 Dec 2026: a package for the owner's publishing platform, never an upload."""
+import datetime as dt
+import json
+
+import pytest
+
+import config
+import handoff
+
+NOW = dt.datetime(2026, 12, 30, 8, 0, tzinfo=dt.timezone.utc)
+
+
+def _video(root, slug="myth", **meta):
+    d = root / slug
+    (d / "thumbs").mkdir(parents=True)
+    (d / "video.mp4").write_bytes(b"mp4")
+    (d / "captions.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n")
+    (d / "thumbs" / "a.jpg").write_bytes(b"jpg")
+    base = {"title": "The Weeping Woman", "description": "A legend.", "tags": ["legend"], "format": "doc", "approved": True,
+            "thumbnail": "thumbs/a.jpg", "publish_at": "2026-12-31T14:00:00Z"}
+    (d / "meta.json").write_text(json.dumps({**base, **meta}))
+    return d
+
+
+@pytest.fixture
+def out(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "OUT", tmp_path / "output")
+    monkeypatch.setattr(handoff, "HANDOFF", tmp_path / "handoff")
+    monkeypatch.setattr(handoff, "post_data", lambda folder, meta: {"title": meta["title"], "description": meta["description"], "publish_at": meta.get("publish_at")})
+    return config.OUT
+
+
+def test_an_approved_video_becomes_one_complete_package(out):
+    d = _video(out)
+    pkg = handoff.export(d, NOW)
+    assert sorted(p.name for p in pkg.iterdir()) == ["captions.srt", "post.json", "thumbnail.jpg", "video.mp4"]
+    assert json.loads((pkg / "post.json").read_text())["title"] == "The Weeping Woman"
+    assert pkg.name == "20261231T140000Z_myth"
+    meta = json.loads((d / "meta.json").read_text())
+    assert meta["exported_at"] == "2026-12-30T08:00:00Z" and meta["exported_to"] == str(pkg)
+    assert not any(p.name.startswith(".") for p in pkg.parent.iterdir())  # no half-written folder left behind
+
+
+def test_unapproved_held_or_missing_videos_are_refused(out):
+    with pytest.raises(handoff.NotReady):
+        handoff.export(_video(out, "a", approved=False), NOW)
+    with pytest.raises(handoff.NotReady):
+        handoff.export(_video(out, "b", hold=True), NOW)
+    d = _video(out, "c")
+    (d / "video.mp4").unlink()
+    with pytest.raises(handoff.NotReady):
+        handoff.export(d, NOW)
+
+
+def test_a_second_export_does_nothing_unless_forced(out):
+    d = _video(out)
+    first = handoff.export(d, NOW)
+    (first / "video.mp4").write_bytes(b"edited by the platform")
+    assert handoff.export(d, NOW + dt.timedelta(hours=1)) == first
+    assert (first / "video.mp4").read_bytes() == b"edited by the platform"
+    handoff.export(d, NOW, force=True)
+    assert (first / "video.mp4").read_bytes() == b"mp4"
+
+
+def test_exported_today_counts_only_this_day(out):
+    handoff.export(_video(out, "today"), NOW)
+    handoff.export(_video(out, "yesterday"), NOW - dt.timedelta(days=1))
+    assert handoff.exported_today(out, NOW) == 1
+
+
+def test_the_post_text_keeps_the_licence_credits_and_the_ai_note(tmp_path, monkeypatch):
+    import compliance
+    monkeypatch.setattr(compliance, "final_description", lambda meta: meta["description"] + "\n\nFootage and image credits:\nA by B (CC BY 4.0)\n\nNarration is AI-generated.")
+    d = _video(tmp_path)
+    post = handoff.post_data(d, json.loads((d / "meta.json").read_text()))
+    assert "Footage and image credits:" in post["description"] and post["made_with_ai"] is True and post["format"] == "doc"

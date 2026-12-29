@@ -1023,8 +1023,8 @@ def case_the_owners_pause_stops_scheduling_and_uploading_but_not_repairing():
     on = {**autopilot.DEFAULTS, "enabled": True, "prepare_hours": 72}
     normal = plan(on, ready, planned, broken)
     paused = plan({**on, "pause_scheduling": True}, ready, planned, broken)
-    works = ("schedule", "r") in normal and ("upload", "p") in normal  # the switch is off by default: nothing changes
-    stops = ("schedule", "r") not in paused and ("upload", "p") not in paused
+    works = ("schedule", "r") in normal and ("export", "p") in normal  # the switch is off by default: nothing changes
+    stops = ("schedule", "r") not in paused and ("export", "p") not in paused
     repairs = ("fix", "b") in paused  # making and mending go on while the owner tests
     ok = works and stops and repairs and autopilot.DEFAULTS["pause_scheduling"] is False
     return ok, "the owner's pause stops slots and uploads and nothing else; it is off by default" if ok else f"works={works} stops={stops} repairs={repairs}"
@@ -1295,64 +1295,6 @@ def case_an_agent_cannot_set_a_profile_the_reviewer_rejects_and_a_short_fits_its
     ok = floor_ok and fits and untouched
     return ok, ("agent loudness limits sit inside the reviewer's range, every Short word budget fits the length target, an uploaded video is never re-encoded" if ok
                 else f"floor_ok={floor_ok} fits={fits} untouched={untouched}")
-
-
-def case_a_cleared_schedule_is_put_back_in_the_future_once_only_when_the_owner_asks_and_a_public_video_is_never_touched():
-    import datetime as dt
-    import json
-    import tempfile
-    from pathlib import Path
-
-    import actionlog
-    import autopilot
-    import config
-    import reschedule
-
-    now = dt.datetime(2026, 10, 30, 12, 0, tzinfo=dt.timezone.utc)
-
-    class YT:
-        def __init__(self, status):
-            self.status, self.sent = dict(status), []
-
-        def videos(self):
-            return self
-
-        def list(self, part, id):
-            self.op = "list"
-            return self
-
-        def update(self, part, body):
-            self.op, self.body = "update", body
-            return self
-
-        def execute(self):
-            if self.op == "update":
-                self.sent.append(self.body)
-                self.status = dict(self.body["status"])
-                return {}
-            return {"items": [{"status": dict(self.status)}]}
-
-    meta = {"video_id": "v1", "approved": True, "format": "short", "publish_at": "2026-10-29T16:30:00Z", "health": {"ok": False, "problems": ["it is still private after its publish time"]}}
-    old_out, old_log, old_twin = config.OUT, actionlog.ACTIONS, autopilot._twin
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            config.OUT, actionlog.ACTIONS, autopilot._twin = Path(tmp), Path(tmp) / "a.json", lambda slug: None
-            (Path(tmp) / "x").mkdir()
-            records.save(Path(tmp) / "x", meta)
-            yt = YT({"privacyStatus": "private", "uploadStatus": "processed"})
-            reschedule.apply("x", autopilot.DEFAULTS, now, yt=yt)
-            sent = yt.sent[0]["status"] if yt.sent else {}
-            future = bool(sent) and dt.datetime.strptime(sent["publishAt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc) > now and sent["privacyStatus"] == "private"
-            pub = YT({"privacyStatus": "public", "uploadStatus": "processed"})
-            records.save(Path(tmp) / "x", meta)
-            reschedule.apply("x", autopilot.DEFAULTS, now, yt=pub)
-            public_safe = pub.sent == []
-            once = not reschedule.lost({**meta, "rescheduled": {"at": "x"}}) and reschedule.lost(meta)
-    finally:
-        config.OUT, actionlog.ACTIONS, autopilot._twin = old_out, old_log, old_twin
-    owner_only = "reschedule" not in autopilot.EXECUTORS  # a person may have pulled the video on purpose: Autopilot reports, the owner's command repairs
-    ok = future and public_safe and once and owner_only
-    return ok, "a lost schedule gets a new future time on a private video, once, only on the owner's command, and a public video is never changed" if ok else f"future={future} public_safe={public_safe} once={once} owner_only={owner_only}"
 
 
 def case_only_a_passage_found_in_its_saved_page_counts_as_evidence_for_the_reviewer():
@@ -2637,7 +2579,6 @@ CASES = [case_the_owners_anthropic_key_writes_only_never_judges_stops_at_its_cap
          case_the_weekly_programme_rotates_the_kinds_and_the_sixth_short_copies_the_winner,
          case_a_real_case_is_written_and_drawn_with_care_and_a_careless_script_is_warned,
          case_the_narration_is_finished_to_the_target_loudness_and_the_channel_voice_is_the_owners_choice,
-         case_a_cleared_schedule_is_put_back_in_the_future_once_only_when_the_owner_asks_and_a_public_video_is_never_touched,
          case_only_a_passage_found_in_its_saved_page_counts_as_evidence_for_the_reviewer,
          case_the_owners_advice_reaches_only_the_writing_roles_and_never_a_reviewer,
          case_only_approved_licences_are_used_and_a_credit_needing_picture_is_credited_in_the_description_youtube_receives,

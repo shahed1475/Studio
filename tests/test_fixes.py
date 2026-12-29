@@ -13,7 +13,6 @@ import reviewer
 import run
 import scriptgen
 import seo
-import upload
 
 NOW = datetime(2026, 10, 19, 12, 0, tzinfo=timezone.utc)
 
@@ -113,16 +112,6 @@ def test_release_hold_clears_old_slot_and_fails():
     m = {"hold": True, "publish_at": "2026-10-23T22:00:00Z", "autopilot_fails": 3}
     dashboard.set_hold(m, False)
     assert m["hold"] is False and "publish_at" not in m and m["autopilot_fails"] == 0
-
-
-def test_upload_rejects_past_publish_time(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "OUT", tmp_path)
-    d = tmp_path / "v"
-    d.mkdir()
-    (d / "meta.json").write_text(json.dumps({"approved": True, "title": "t", "description": "d", "tags": []}))
-    past = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    with pytest.raises(SystemExit, match="future"):
-        upload.upload(d, "private", past)
 
 
 def test_failed_video_stays_in_needs_you_even_when_approved(tmp_path, monkeypatch):

@@ -27,7 +27,7 @@ def frontmatter(path: Path) -> dict:
 
 def test_there_are_skills():
     names = {p.parent.name for p in SKILLS}
-    assert {"youtube-fact-check", "studio-qa-video", "studio-packaging", "studio-deploy", "watch", "youtube-shorts-automation", "youtube-research", "youtube-scriptwriter", "youtube-copyright-check", "youtube-video-editor", "youtube-quality-gate", "youtube-publisher"} <= names
+    assert {"youtube-fact-check", "studio-qa-video", "studio-packaging", "studio-deploy", "watch", "youtube-shorts-automation", "youtube-research", "youtube-scriptwriter", "youtube-copyright-check", "youtube-video-editor", "youtube-quality-gate", "studio-handoff"} <= names
 
 
 @pytest.mark.parametrize("path", SKILLS, ids=lambda p: p.parent.name)

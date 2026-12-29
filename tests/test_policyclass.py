@@ -68,7 +68,7 @@ def test_an_api_deprecation_notifies_but_never_holds_publishing():
 
 def test_while_the_hold_is_on_scheduling_and_uploading_are_skipped_and_everything_else_is_not():
     policyclass.start_hold("Monetization policies", "a strong change", NOW)
-    assert "policy hold" in autopilot.do_schedule("any", {}, NOW)["skipped"] and "policy hold" in autopilot.do_upload("any", {}, NOW)["skipped"]
+    assert "policy hold" in autopilot.do_schedule("any", {}, NOW)["skipped"] and "policy hold" in autopilot.do_export("any", {}, NOW)["skipped"]
     assert "never turns" not in open("policyclass.py").read().split("def start_hold")[1].split("def release_hold")[0]  # the hold is a file, not a switch
     assert policyclass.release_hold("read it", NOW).startswith("policy hold released") and policyclass.hold_active() is None
     assert policyclass.release_hold("again", NOW) == "no policy hold is active"

@@ -194,7 +194,7 @@ def test_the_seo_prompt_carries_the_playbook_and_a_remembered_lesson(tmp_path, m
 def test_every_command_and_autopilot_action_maps_to_an_agent_with_a_playbook():
     import agents
     assert agents.for_command("recheck") == "recheck" and agents.for_command("doc") == "creator" and agents.for_command("nonsense") is None
-    assert agents.for_action("make_clip") == "clipper" and agents.for_action("upload") == "publisher" and agents.for_action("cost_stop") == "autopilot"
+    assert agents.for_action("make_clip") == "clipper" and agents.for_action("export") == "publisher" and agents.for_action("cost_stop") == "autopilot"
     assert all(agents.for_action(a) in agents.AGENTS for a in agents.ACTIONS)
     assert agents.problems() == []
 
@@ -832,37 +832,6 @@ def test_the_narration_case_passes_and_fails_when_the_finish_is_skipped_or_the_v
     monkeypatch.setattr(config, "VOICE", "en-US-GuyNeural")  # mutation: the voice is changed back
     ok, detail = case()
     assert not ok and "voice=False" in detail
-
-
-def test_the_reschedule_case_passes_and_fails_when_it_goes_public_ignores_the_future_repeats_or_autopilot_does_it(monkeypatch):
-    import reschedule
-
-    def quick():  # the read-back retries wait a few seconds in real life
-        monkeypatch.setattr(reschedule.time, "sleep", lambda s: None)
-
-    quick()
-    case = getattr(agenteval, "case_a_cleared_schedule_is_put_back_in_the_future_once_only_when_the_owner_asks_and_a_public_video_is_never_touched")
-    assert case in agenteval.CASES
-    ok, detail = case()
-    assert ok, detail
-    monkeypatch.setattr(__import__("autopilot"), "free_slot", lambda slug, fmt, cfg, now: now - __import__("datetime").timedelta(hours=1))  # mutation: a time in the past, which YouTube publishes at once
-    ok, detail = case()
-    assert not ok and "future=False" in detail
-    monkeypatch.undo()
-    quick()
-    monkeypatch.setattr(reschedule, "_read", lambda yt, vid: {"status": {"privacyStatus": "private", "uploadStatus": "processed"}})  # mutation: a public video is read as private
-    ok, detail = case()
-    assert not ok and "public_safe=False" in detail
-    monkeypatch.undo()
-    quick()
-    monkeypatch.setattr(reschedule, "lost", lambda meta: True)  # mutation: a repaired video is repaired again, every time
-    ok, detail = case()
-    assert not ok and "once=False" in detail
-    monkeypatch.undo()
-    quick()
-    monkeypatch.setitem(__import__("autopilot").EXECUTORS, "reschedule", lambda slug, cfg, now: None)  # mutation: Autopilot can repair it by itself again
-    ok, detail = case()
-    assert not ok and "owner_only=False" in detail
 
 
 def test_the_channel_mark_case_passes_and_fails_when_the_timing_corner_switch_or_tenant_guard_is_broken(monkeypatch):

@@ -50,18 +50,11 @@ def test_short_waiting_limit_is_separate_from_doc_limit():
     assert ("make", None) in plan(state(three))  # shorts waiting do not block documentaries
 
 
-def test_upload_caps_are_per_format():
+def test_every_checked_format_is_handed_off_without_a_daily_upload_cap():
     near = iso(NOW + timedelta(hours=1))
     s, d = vid("s", publish_at=near), vid("d", fmt="doc", publish_at=near)
     acts = plan(state([s, d], uploads_today=1, uploads_by_format={"short": 1}))
-    assert ("upload", "s") not in acts and ("upload", "d") in acts
-
-
-def test_total_daily_cap_still_applies(monkeypatch):
-    monkeypatch.setattr(config, "MAX_UPLOADS_PER_DAY", 1)
-    near = iso(NOW + timedelta(hours=1))
-    acts = plan(state([vid("s", publish_at=near), vid("d", fmt="doc", publish_at=near)], uploads_today=0), {**CFG, "uploads_per_day": 5, "shorts_per_day": 5})
-    assert len([a for a in acts if a[0] == "upload"]) == 1
+    assert ("export", "s") in acts and ("export", "d") in acts
 
 
 def test_short_scheduled_into_short_slots_and_only_against_same_format(tmp_path, monkeypatch):

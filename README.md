@@ -12,7 +12,7 @@ Home shows the next step, Videos plays and approves, Create makes videos and edi
 Everything runs from the dashboard's **Autopilot** page. It is off until you switch it on.
 
 1. Install the timers once: `./scripts/install-timers.sh` (remove with `--uninstall`). Autopilot then runs every 30 minutes and the YouTube news check runs on Mondays.
-2. Each pass: refill topics, make a documentary, add thumbnails and a search-based title, run the **reviewer agent**, schedule passing videos into the next free publish slot, and upload them (private, with a scheduled public time) shortly before that slot.
+2. Each pass: refill topics, make a documentary, add thumbnails and a search-based title, run the **reviewer agent**, give passing videos the next free publish slot, and after the final check hand them off to `handoff/` (video, thumbnail, captions, `post.json`) for your own publishing platform. The studio never uploads or posts anything itself.
 3. The reviewer blocks a video on bad files (length, size, silent audio, black screens, missing thumbnail), repeated script lines, duplicate titles, or a risky script. Videos with unhedged specific claims (named people, years) and every news video go to **Needs you** instead.
 4. **Shorts** (YouTube's vertical reels) run in their own lane: one a day by default, published at US-Eastern times from the research (Tue/Thu 12:30, Fri 16:00, Sat/Sun 13:00). They need a free Pexels key in Settings, otherwise autopilot pauses Shorts.
 5. You can **Hold** any video before it uploads. Limits: 1 upload a day by default, never more than 5.
@@ -47,7 +47,7 @@ Settings, **AI models**: paste an OpenRouter key (it is saved in settings.json, 
 .venv/bin/python run.py batch 3           # make 3 videos -> output/<name>/video.mp4
 .venv/bin/python run.py list
 .venv/bin/python run.py approve <name>    # after you watched it
-.venv/bin/python run.py upload <name>     # private; add --public or --at 2026-10-20T14:00:00Z
+.venv/bin/python run.py export <name>     # hand it to your publishing platform: handoff/<time>_<name>/
 ```
 
 ## One-time setup

@@ -36,25 +36,6 @@ def test_thumbnail_hook_prefers_one_that_names_the_subject():
     assert got != "THE LOST WINDOW!"  # a hook that does not name the subject still loses
 
 
-def test_new_videos_join_the_playlists_named_in_the_file(tmp_path):
-    import upload
-    f = tmp_path / "playlists.json"
-    f.write_text(json.dumps({"doc": ["P1", "P2"], "short": ["P3"]}))
-    calls = []
-
-    class Items:
-        def insert(self, part, body):
-            calls.append(body["snippet"]["playlistId"])
-            return type("R", (), {"execute": lambda self: {}})()
-
-    class YT:
-        def playlistItems(self):
-            return Items()
-
-    assert upload.join_playlists(YT(), "vid", "doc", f) == ["P1", "P2"] and upload.join_playlists(YT(), "vid", "short", f) == ["P3"]
-    assert upload.join_playlists(YT(), "vid", "doc", tmp_path / "missing.json") == []
-
-
 def test_a_saved_script_written_for_an_older_shorter_length_is_set_aside_not_rendered(tmp_path, monkeypatch):
     """20 Nov 2026: a 54-line, sourceless script saved under the 8 to 10 minute rule would have been Autopilot's next film after the owner chose 20 to 26 minutes."""
     import agentlog

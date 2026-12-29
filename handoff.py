@@ -1,0 +1,103 @@
+"""Hand finished videos to the owner's own publishing platform (29 Dec 2026, the owner's order).
+
+The studio no longer sends anything to YouTube or any other site. When a video is approved and has passed its final check, Autopilot
+copies it into `handoff/<publish time>_<slug>/` with everything a publisher needs:
+
+    video.mp4        the finished video
+    thumbnail.jpg    the 16:9 thumbnail, when the video has one
+    cover.jpg        the vertical 9:16 cover of a Short, when it has one
+    captions.srt     the captions, when the video has them
+    post.json        title, description (with the licence credits the footage needs), tags, format, publish time, AI-narration note
+
+The owner's platform reads that folder and posts. Nothing here talks to the network. A package is written once per video:
+`exported_at` and `exported_to` go into the record, and a second export refuses unless `force=True`.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import shutil
+from pathlib import Path
+
+import config
+import records
+
+HANDOFF = config.ROOT / "handoff"
+TS = "%Y-%m-%dT%H:%M:%SZ"
+FILES = (("video.mp4", "video.mp4"), ("captions.srt", "captions.srt"))
+
+
+class NotReady(Exception):
+    """The video cannot be handed off yet (not approved, on hold, no video file)."""
+
+
+def _package_name(slug: str, publish_at: str | None) -> str:
+    when = (publish_at or "unscheduled").replace(":", "").replace("-", "")
+    return f"{when}_{slug}"
+
+
+def post_data(folder: Path, meta: dict) -> dict:
+    """The words a publisher needs, exactly as YouTube used to receive them (credits and the AI note included)."""
+    import compliance
+
+    try:
+        description = compliance.final_description(meta)
+    except Exception:  # a niche file that cannot be read must not lose the package: the plain description still carries the record's text
+        description = str(meta.get("description", ""))
+    return {
+        "slug": folder.name,
+        "title": str(meta.get("title", "")),
+        "description": description,
+        "tags": [str(t) for t in meta.get("tags", [])],
+        "format": records.format_of(meta, folder.name),
+        "kind": meta.get("kind"),
+        "channel": meta.get("channel"),
+        "publish_at": meta.get("publish_at"),
+        "made_with_ai": True,  # honest synthetic-media disclosure: every platform asks for it
+        "credits": meta.get("credits") or [],
+    }
+
+
+def export(folder: Path, now: dt.datetime | None = None, force: bool = False, dest: Path | None = None) -> Path:
+    """Write the package for one approved video and return its folder."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    meta = json.loads((folder / "meta.json").read_text())
+    if not meta.get("approved"):
+        raise NotReady(f"{folder.name} is not approved")
+    if meta.get("hold"):
+        raise NotReady(f"{folder.name} is on hold")
+    if not (folder / "video.mp4").exists():
+        raise NotReady(f"{folder.name} has no video.mp4")
+    if meta.get("exported_at") and not force:
+        return Path(meta.get("exported_to") or "")
+    base = dest or HANDOFF
+    out = base / _package_name(folder.name, meta.get("publish_at"))
+    tmp = base / f".{out.name}.part"  # written aside, then renamed: a publisher never sees half a package
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    tmp.mkdir(parents=True)
+    for src, name in FILES:
+        if (folder / src).exists():
+            shutil.copy2(folder / src, tmp / name)
+    for key, name in (("thumbnail", "thumbnail.jpg"), ("cover", "cover.jpg")):
+        if meta.get(key) and (folder / meta[key]).exists():
+            shutil.copy2(folder / meta[key], tmp / name)
+    (tmp / "post.json").write_text(json.dumps(post_data(folder, meta), indent=2, ensure_ascii=False))
+    if out.exists():
+        shutil.rmtree(out)
+    tmp.rename(out)
+    records.merge(folder, {"exported_at": now.strftime(TS), "exported_to": str(out)})
+    return out
+
+
+def exported_today(out_dir: Path, now: dt.datetime) -> int:
+    """Packages handed off on this UTC day (shown on the dashboard; publishing pace is the owner's platform's job)."""
+    day = now.astimezone(dt.timezone.utc).strftime("%Y-%m-%d")
+    n = 0
+    for m in out_dir.glob("*/meta.json"):
+        try:
+            if str(json.loads(m.read_text()).get("exported_at", "")).startswith(day):
+                n += 1
+        except (OSError, ValueError):
+            continue
+    return n

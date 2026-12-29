@@ -93,19 +93,19 @@ def test_a_video_the_approval_just_sent_back_is_not_scheduled_and_keeps_no_slot(
     assert json.loads((tmp_path / "yours" / "meta.json").read_text()).get("publish_at")
 
 
-def test_scheduling_and_uploading_hold_the_later_duplicate_tell_the_owner_and_never_send_it(tmp_path, monkeypatch):
+def test_scheduling_and_handing_off_hold_the_later_duplicate_tell_the_owner_and_never_send_it(tmp_path, monkeypatch):
     import agentbus
     import agentlog
-    import upload
+    import handoff
     from agenteval import sandbox
     monkeypatch.setattr(config, "OUT", tmp_path)
     with sandbox():
         video(tmp_path, "first", "Hong Gildong", "short", publish_at="2026-10-27T16:30:00Z", approved=True)
         video(tmp_path, "second", "Hong Gildong", "short", publish_at="2026-10-28T16:30:00Z", approved=True)
         sent = []
-        monkeypatch.setattr(upload, "upload", lambda folder, privacy, at: sent.append(folder.name))
-        autopilot.do_upload("first", {}, NOW)
-        res = autopilot.do_upload("second", {}, NOW)
+        monkeypatch.setattr(handoff, "export", lambda folder, now=None, **k: sent.append(folder.name))
+        autopilot.do_export("first", {}, NOW)
+        res = autopilot.do_export("second", {}, NOW)
         assert sent == ["first"] and res == {"skipped": "duplicate"}
         m = json.loads((tmp_path / "second" / "meta.json").read_text())
         assert m["hold"] is True and "same story" in m["hold_reason"]
@@ -134,17 +134,17 @@ def test_a_chapter_about_a_films_box_office_is_never_cut_as_a_short_and_the_next
 def test_a_hold_that_cannot_be_saved_does_not_stop_the_pass_and_the_owner_is_still_told(tmp_path, monkeypatch):
     import agentbus
     import records
-    import upload
+    import handoff
     from agenteval import sandbox
     monkeypatch.setattr(config, "OUT", tmp_path)
     with sandbox():
         video(tmp_path, "first", "Hong Gildong", "short", publish_at="2026-10-27T16:30:00Z", approved=True)
         video(tmp_path, "second", "Hong Gildong", "short", publish_at="2026-10-28T16:30:00Z", approved=True)
         monkeypatch.setattr(records, "merge", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
-        monkeypatch.setattr(upload, "upload", lambda *a, **k: pytest_fail())
-        assert autopilot.do_upload("second", {}, NOW) == {"skipped": "duplicate"}
+        monkeypatch.setattr(handoff, "export", lambda *a, **k: pytest_fail())
+        assert autopilot.do_export("second", {}, NOW) == {"skipped": "duplicate"}
         assert any(t["kind"] == "duplicate_subject" for t in agentbus.tasks())
 
 
 def pytest_fail():
-    raise AssertionError("a duplicate must never be uploaded")
+    raise AssertionError("a duplicate must never be handed off")

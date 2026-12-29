@@ -31,8 +31,8 @@
   python run.py trend-import FILE.json   keep trending videos a person read in Studio's Trends tab (ranking signal for 14 days)
   python run.py channels         study your reference channels (top videos, themes) + proposals
   python run.py branding "NAME" "TAGLINE"   profile picture, banner and description in branding/
-  python run.py approve NAME     mark a reviewed video as ready to upload
-  python run.py upload NAME [--public] [--at 2026-10-20T14:00:00Z]
+  python run.py approve NAME     mark a reviewed video as ready to hand off
+  python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<time>_<name>/)
   python run.py list             show videos and their status
 
 Agents and checks:
@@ -54,7 +54,6 @@ Agents and checks:
 Repairs and owner commands:
   python run.py repair NAME [--extra]   repair a broken draft (holds the Autopilot lock)
   python run.py remake-short NAME [--animate N]   make a Short again from its documentary
-  python run.py reschedule NAME  owner only: a new future time for an approved video left private with no schedule
   python run.py edits [list|approve ID|reject ID]   changes to videos on YouTube; public ones wait for the owner
   python run.py rollback ID      put back what a logged change replaced
   python run.py rules [show|approve ID|reject ID]   the growth rules file; only the owner approves
@@ -1100,12 +1099,15 @@ def cmd_approve(name: str) -> None:
     print(f"approved {name}")
 
 
-def cmd_upload(name: str, args: list[str]) -> None:
-    import upload
+def cmd_export(name: str, args: list[str]) -> None:
+    """Hand one approved video to the owner's publishing platform (handoff/), the studio's last step since 29 Dec 2026."""
+    import handoff
 
-    at = args[args.index("--at") + 1] if "--at" in args else None
-    vid = upload.upload(config.OUT / name, "public" if "--public" in args else "private", at)
-    print(f"Uploaded: https://youtube.com/shorts/{vid}")
+    try:
+        out = handoff.export(config.OUT / name, force="--force" in args)
+    except handoff.NotReady as e:
+        raise SystemExit(str(e)) from None
+    print(f"Ready to post: {out}")
 
 
 def cmd_list() -> None:
@@ -1419,15 +1421,6 @@ def main() -> None:
                 print(f"  NOT written, run again: {f['slug']} ({f['error']})")
         else:
             print("Preview only. Run again with --apply to write the ids.")
-    elif a[0] == "reschedule" and len(a) > 1:  # the owner's command: a new future time for an approved video that is private past its publish time with no schedule (Autopilot never does this by itself)
-        import datetime as dt
-
-        import autopilot
-        import reschedule
-
-        now = dt.datetime.now(dt.timezone.utc)
-        with autopilot.exclusive():
-            print(json.dumps(reschedule.apply(a[1], autopilot.governed(autopilot.load_config(), now), now) or {"done": True}, indent=2, default=str))
     elif a[0] == "repair" and len(a) > 1:
         import fixer
 
@@ -1673,8 +1666,8 @@ def main() -> None:
             print(json.dumps(specrun.tick(), indent=1))
     elif a[0] == "approve":
         cmd_approve(a[1])
-    elif a[0] == "upload":
-        cmd_upload(a[1], a[2:])
+    elif a[0] == "export":
+        cmd_export(a[1], a[2:])
     elif a[0] == "list":
         cmd_list()
     else:

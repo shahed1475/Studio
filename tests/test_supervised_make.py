@@ -27,7 +27,7 @@ def studio(tmp_path, monkeypatch):
         return made
 
     monkeypatch.setitem(autopilot.EXECUTORS, "make_short", make)
-    for name in ("approve", "schedule", "upload"):
+    for name in ("approve", "schedule", "export"):
         monkeypatch.setitem(autopilot.EXECUTORS, name, lambda *a, n=name: calls.append(n))
     monkeypatch.setattr(autopilot, "_approve", lambda slug: calls.append("approve"))
     import reviewer
