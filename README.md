@@ -1,6 +1,24 @@
-# YouTube Shorts automation (free, local)
+# Studio: a video studio for several channels and platforms
 
-Ollama writes the script, edge-tts reads it in a US-English voice, Pexels supplies footage, ffmpeg renders a 1080x1920 Short with word-timed captions, and the YouTube Data API uploads it.
+Studio researches, writes, voices, illustrates, renders and reviews videos, then hands each finished video to your own publishing platform. It never posts anything itself.
+
+- **Script:** OpenRouter models (free ones first), grounded in Wikipedia, with a claim ledger and a separate fact-check model.
+- **Voice:** edge-tts with word-timed captions.
+- **Pictures and footage:** public domain, CC0, CC BY, CC BY-SA, NASA and Pixabay only (`licences.py`), each with its credit. AI pictures only where nothing real fits.
+- **Render:** ffmpeg on the CPU, so no GPU is needed.
+- **Hand-off:** `handoff/<channel>/<time>_<slug>/` holds the video, thumbnail, captions and `post.json`. That file has the title, the description with credits, and per platform whether the video fits plus a caption cut to size.
+
+## Channels
+One file per channel in `config/channels/`: what it makes, the licences it may use, its look, and the platforms it posts to (YouTube, Facebook, Instagram, TikTok and more), each with its account name and hashtags. `python run.py profiles` lists them.
+
+| Channel | How a video is made |
+|---|---|
+| `documentary` | Autopilot, or `run.py doc TOPIC` / `run.py make TOPIC` |
+| `viral_shorts` | `run.py make TOPIC --channel viral_shorts` (real licensed footage) |
+| `movie` | `run.py film search WORDS`, `film make ID`, `film export NAME` (public-domain films only, with proof) |
+| `movie_explainer` | profile ready; its maker comes next |
+
+Platform limits live in `config/platforms.json`; edit them when a platform changes its rules.
 
 ## Dashboard
 ```
@@ -14,10 +32,10 @@ Everything runs from the dashboard's **Autopilot** page. It is off until you swi
 1. Install the timers once: `./scripts/install-timers.sh` (remove with `--uninstall`). Autopilot then runs every 30 minutes and the YouTube news check runs on Mondays.
 2. Each pass: refill topics, make a documentary, add thumbnails and a search-based title, run the **reviewer agent**, give passing videos the next free publish slot, and after the final check hand them off to `handoff/` (video, thumbnail, captions, `post.json`) for your own publishing platform. The studio never uploads or posts anything itself.
 3. The reviewer blocks a video on bad files (length, size, silent audio, black screens, missing thumbnail), repeated script lines, duplicate titles, or a risky script. Videos with unhedged specific claims (named people, years) and every news video go to **Needs you** instead.
-4. **Shorts** (YouTube's vertical reels) run in their own lane: one a day by default, published at US-Eastern times from the research (Tue/Thu 12:30, Fri 16:00, Sat/Sun 13:00). They need a free Pexels key in Settings, otherwise autopilot pauses Shorts.
-5. You can **Hold** any video before it uploads. Limits: 1 upload a day by default, never more than 5.
+4. **Shorts** (YouTube's vertical reels) run in their own lane: one a day by default, published at US-Eastern times from the research (Tue/Thu 12:30, Fri 16:00, Sat/Sun 13:00).
+5. You can **Hold** any video before it is handed off.
 
-CLI: `run.py review NAME`, `run.py autopilot tick|status`, `run.py newswatch`, `run.py policywatch`, `run.py health`, `run.py safety [--fix]`, `run.py newsvideo`. Pace: at most 2 uploads a day (1 Short + 1 documentary); every published video is re-checked on YouTube and Autopilot pauses itself if one is blocked. Tests: `.venv/bin/python -m pytest -q`.
+CLI: `run.py review NAME`, `run.py autopilot tick|status`, `run.py newswatch`, `run.py policywatch`, `run.py health`, `run.py safety [--fix]`, `run.py newsvideo`. Tests: `.venv/bin/python -m pytest -q`.
 
 ## Run it 24 hours a day on a server (Docker)
 The project ships a `Dockerfile` and `docker-compose.yml`: a **dashboard** container and an always-on **worker** container (it replaces the systemd timers: autopilot every 30 minutes, the growth agent at 06:30 UTC, news and trends on Mondays 09:00 UTC, and a daily cache clean-up). Both restart by themselves after a crash or a reboot.
@@ -26,9 +44,9 @@ The project ships a `Dockerfile` and `docker-compose.yml`: a **dashboard** conta
 2. First time, from this computer: `STUDIO_VPS=user@your.host deploy/deploy.sh first` (clones the repo on the server, copies `.env`, `client_secret.json` and `token.json` over SSH, builds and starts).
 3. Later updates: `STUDIO_VPS=user@your.host deploy/deploy.sh`.
 4. Open the dashboard from your computer: `STUDIO_VPS=user@your.host deploy/tunnel.sh`, then http://127.0.0.1:8913.
-5. Autopilot stays **off** until you switch it on in the dashboard (it publishes to your channel).
+5. Autopilot stays **off** until you switch it on in the dashboard.
 
-Secrets (`.env`, `client_secret.json`, `token.json`, `settings.json`) are listed in `.gitignore` and `.dockerignore`: they never go to GitHub and never into the image. Set your Google OAuth consent screen to "In production" or the YouTube login expires after 7 days (steps and what to expect: docs/GOOGLE_PRODUCTION.md).
+Secrets (`.env`, `client_secret.json`, `token.json`, `settings.json`) are listed in `.gitignore` and `.dockerignore`: they never go to GitHub and never into the image. If you use the YouTube login for analytics, set your Google OAuth consent screen to "In production" or it expires after 7 days (docs/GOOGLE_PRODUCTION.md).
 
 ## Subtitles
 - New documentaries get subtitles burned in (white text, black outline, two lines at most). Shorts already have big word-by-word captions. Turn the documentary subtitles off with `YT_DOC_SUBS=0`.
@@ -38,7 +56,7 @@ Secrets (`.env`, `client_secret.json`, `token.json`, `settings.json`) are listed
 ## AI models (OpenRouter, optional)
 Settings, **AI models**: paste an OpenRouter key (it is saved in settings.json, never shown again), pick a model per job, set a daily dollar cap, press **Test it**, then turn it on.
 - **Writer** (scripts, news summary), **Fact-checker** (must be a different model from the writer), **Helper** (titles, tags, thumbnail text, ideas).
-- Empty model, no key, the cap reached or any OpenRouter error: the local Ollama model is used instead, and the reason is shown on the panel.
+- Empty model, no key, the cap reached or any OpenRouter error: the free models are used instead, and the reason is shown on the panel.
 - The panel shows today's spend and a cost estimate for this channel from OpenRouter's live prices.
 
 ## Daily use
@@ -51,8 +69,8 @@ Settings, **AI models**: paste an OpenRouter key (it is saved in settings.json, 
 ```
 
 ## One-time setup
-1. Footage (free): get a key at https://www.pexels.com/api/ and `export PEXELS_API_KEY=...`. Without it you get plain colour backgrounds.
-2. Upload: in Google Cloud Console create a project, enable "YouTube Data API v3", create an OAuth client of type Desktop app, save it as `client_secret.json` here. The first upload opens a browser to sign in. (Unverified projects upload as private until the project passes Google's audit; request it if you plan to post public videos through the API, or upload manually in YouTube Studio.)
+1. Keys go in the dashboard's Settings (saved, never shown again): an OpenRouter key; optionally Pixabay and NASA, which need no key.
+2. Optional, only for reading your YouTube analytics and comments: a Google Cloud OAuth client (Desktop app, "YouTube Data API v3") saved as `client_secret.json`. Studio never uploads with it.
 
 ## Monetization notes
 YPP needs 1,000 subscribers plus 4,000 watch hours or 10M Shorts views (thresholds are reported to rise Feb 2027). Channels that are automated, repetitive and interchangeable risk being demonetized, so edit niche.json to a real angle, review each video, and add your own insight.
