@@ -89,7 +89,14 @@ def export(folder: Path, now: dt.datetime | None = None, force: bool = False, de
     for key, name in (("thumbnail", "thumbnail.jpg"), ("cover", "cover.jpg")):
         if meta.get(key) and (folder / meta[key]).exists():
             shutil.copy2(folder / meta[key], tmp / name)
-    (tmp / "post.json").write_text(json.dumps(post_data(folder, meta), indent=2, ensure_ascii=False))
+    post = post_data(folder, meta)
+    try:
+        import platforms
+
+        post["platforms"] = platforms.plan(post, tmp / "video.mp4")  # per platform: does it fit, and its caption cut to size
+    except (OSError, ValueError, KeyError):
+        pass  # an unreadable limits file must not stop the hand-off: the plain platform list stays
+    (tmp / "post.json").write_text(json.dumps(post, indent=2, ensure_ascii=False))
     if out.exists():
         shutil.rmtree(out)
     tmp.rename(out)
