@@ -12,6 +12,7 @@ llm.json
 # runtime state and generated media (lives on the machine that runs the studio)
 output/
 handoff/
+films/
 cache/
 logs/
 .logs/

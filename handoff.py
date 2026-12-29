@@ -52,7 +52,7 @@ def post_data(folder: Path, meta: dict) -> dict:
         "title": str(meta.get("title", "")),
         "description": description,
         "tags": [str(t) for t in meta.get("tags", [])],
-        "format": records.format_of(meta, folder.name),
+        "format": meta["format"] if meta.get("format") in ("film", "episode") else records.format_of(meta, folder.name),
         "kind": meta.get("kind"),
         "channel": meta.get("channel") or channelconfig.default_id(),
         "channel_name": (profile or {}).get("name", ""),

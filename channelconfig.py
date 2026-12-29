@@ -41,6 +41,8 @@ def validate(data: dict, name: str = "channel") -> dict:
 
 
 def _validate_optional(data: dict, name: str) -> None:
+    if "look" in data and not (isinstance(data["look"], str) and data["look"].strip()):
+        raise ChannelConfigError(f"{name}: 'look' must name a look (run.LOOKS)")
     if "name" in data and not (isinstance(data["name"], str) and data["name"].strip()):
         raise ChannelConfigError(f"{name}: 'name' must be a non-empty text")
     if "kind" in data and data["kind"] not in KINDS:

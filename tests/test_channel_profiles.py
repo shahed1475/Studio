@@ -44,3 +44,20 @@ def test_a_record_without_a_channel_belongs_to_the_default(monkeypatch):
     assert channelconfig.default_id() == "documentary"
     monkeypatch.setenv("STUDIO_CHANNEL", "viral_shorts")
     assert channelconfig.for_meta({})["id"] == "viral_shorts"
+
+
+def test_a_make_for_a_channel_takes_the_profiles_look_and_its_approval_rule():
+    import run
+    assert run.channel_options("viral_shorts", "short") == {"channel": "viral_shorts", "real_footage": 10}
+    assert run.channel_options("movie_explainer", "short")["hold"] is True  # every movie explanation waits for the owner
+    assert run._make_options(["Northern", "lights", "--channel", "viral_shorts"]) == ("Northern lights", {"channel": "viral_shorts", "real_footage": 10})
+
+
+def test_a_make_for_a_channel_that_does_not_make_that_format_or_does_not_exist_is_refused():
+    import run
+    with pytest.raises(SystemExit, match="does not make documentaries"):
+        run.channel_options("viral_shorts", "doc")
+    with pytest.raises(SystemExit, match="no channel profile"):
+        run.channel_options("nope", "short")
+    with pytest.raises(SystemExit, match="needs a channel id"):
+        run._make_options(["x", "--channel"])

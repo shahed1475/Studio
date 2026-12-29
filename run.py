@@ -32,6 +32,7 @@
   python run.py channels         study your reference channels (top videos, themes) + proposals
   python run.py branding "NAME" "TAGLINE"   profile picture, banner and description in branding/
   python run.py approve NAME     mark a reviewed video as ready to hand off
+  python run.py film search WORDS | film make ID | film export NAME   public-domain films for the movie channel (films/)
   python run.py profiles       the channels (config/channels/) and the platforms each posts to
   python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<channel>/<time>_<name>/)
   python run.py list             show videos and their status
@@ -269,7 +270,7 @@ SHORT_SOURCE_CHARS = 7000  # a Short is written from the whole article: with 3,5
 
 
 def _make_options(args: list[str]) -> tuple[str | None, dict]:
-    """`run.py make TOPIC [--draw-all] [--voice STYLE] [--lufs N] [--hold]`: the topic, and the settings of this one Short. --draw-all draws every scene in the 3D film look
+    """`run.py make TOPIC [--channel ID] [--draw-all] [--voice STYLE] [--lufs N] [--hold]`: the topic, and the settings of this one Short. --draw-all draws every scene in the 3D film look
     (the archive search only looked at file names and filled a Short with pictures that did not show its story); --voice an opt-in delivery from tts.VOICE_STYLES;
     --lufs a loudness target of its own inside editprofile.LIMITS; --hold keeps it away from Autopilot until the owner releases it."""
     words, extra, i = [], {}, 0
@@ -277,6 +278,11 @@ def _make_options(args: list[str]) -> tuple[str | None, dict]:
         a = args[i]
         if a == "--draw-all":
             extra.update(art_style="3d", draw_all=True)
+        elif a == "--channel":  # 29 Dec 2026: which channel profile (config/channels/) this video is for; its look comes from the profile
+            if i + 1 >= len(args):
+                raise SystemExit("--channel needs a channel id (run.py profiles lists them)")
+            i += 1
+            extra.update(channel_options(args[i], "short"))
         elif a == "--hold":
             extra["hold"] = True
         elif a in ("--voice", "--lufs"):
@@ -300,6 +306,27 @@ def _make_options(args: list[str]) -> tuple[str | None, dict]:
             words.append(a)
         i += 1
     return (" ".join(words) or None), extra
+
+
+def channel_options(channel_id: str, kind: str) -> dict:
+    """The record keys a video gets from its channel profile: the channel id, and the profile's look (LOOKS) for this kind of video."""
+    import channelconfig
+
+    try:
+        prof = channelconfig.load(channel_id)
+    except channelconfig.ChannelConfigError as e:
+        raise SystemExit(str(e)) from None
+    if kind == "short" and "short" not in prof.get("formats", ["short"]) or kind == "doc" and "doc" not in prof.get("formats", ["doc"]):
+        raise SystemExit(f"channel {channel_id} does not make {'Shorts' if kind == 'short' else 'documentaries'} (formats: {', '.join(prof.get('formats', []))})")
+    out = {"channel": prof["id"]}
+    look = prof.get("look")
+    if look:
+        if look not in LOOKS:
+            raise SystemExit(f"channel {channel_id} asks for an unknown look {look!r} (one of {', '.join(LOOKS)})")
+        out.update(LOOKS[look].get(kind, {}))
+    if prof.get("human_approval"):
+        out["hold"] = True  # a channel whose every video waits for the owner: Autopilot leaves it alone until released
+    return out
 
 
 def _charged(make, topic):
@@ -989,6 +1016,9 @@ LOOKS = {  # what a new video asks for besides its pictures and clips. "photo" i
     # people may show), 2D chapter cards and date badges on a documentary, the shorter voice tail. "3d" is the storybook look Autopilot used before.
     "photo": {"doc": {"parallax": True, "graphics": True, "voice_tail": 0.15, "real_footage": 4}, "short": {"parallax": True}},
     "3d": {"doc": {}, "short": {}},
+    # 29 Dec 2026, the viral_shorts channel: real moving footage (Commons, NASA, Pixabay; footage_real.py, licences.py) on every scene that may carry it, drawn pictures only where
+    # nothing real fits. The usual footage rules still hold (never on the hook or a person scene, each clip fitted once, its licence and credit recorded).
+    "real": {"doc": {"parallax": True, "graphics": True, "real_footage": 24}, "short": {"real_footage": 10}},
 }
 DEFAULT_LOOK = "photo"
 
@@ -1133,7 +1163,9 @@ def main() -> None:
         cmd_research(int(a[1]) if len(a) > 1 else 3)
     elif a[0] == "make":
         topic, extra = _make_options(a[1:])
-        cmd_make(topic, extra)
+        folder = cmd_make(topic, extra)
+        if extra.get("channel") and folder:
+            records.merge(folder, {"channel": extra["channel"]})  # the hand-off files it under its channel
     elif a[0] == "redo":
         cmd_redo(a[1])
     elif a[0] == "doc":
@@ -1287,6 +1319,23 @@ def main() -> None:
 
         out = branding.write_kit(config.ROOT / "branding", a[1], a[2] if len(a) > 2 else "Calm stories for quiet nights")
         print("\n".join(f"{k}: {v}" for k, v in out.items()))
+    elif a[0] == "film" and len(a) > 2:  # the movie channel: public-domain films from the Internet Archive (pdfilms.py)
+        import pdfilms
+
+        if a[1] == "search":
+            for r in pdfilms.search(" ".join(a[2:])):
+                print(f"  {'FREE ' if r['free'] else 'NO   '} {r['identifier']:40} {r['title']} ({r['year']}): {r['why']}")
+        elif a[1] == "make":
+            try:
+                print(f"Saved, waiting for your approval: {pdfilms.make(a[2])}")
+            except pdfilms.NotFree as e:
+                raise SystemExit(f"Not used: {e}") from None
+            except FileExistsError as e:
+                raise SystemExit(str(e)) from None
+        elif a[1] == "export":
+            print(f"Ready to post: {pdfilms.approve_and_export(a[2])}")
+        else:
+            raise SystemExit("film search WORDS | film make IDENTIFIER | film export FOLDER")
     elif a[0] == "profiles":  # the channels this studio makes videos for (config/channels/*.json) and where each one posts
         import channelconfig
 
