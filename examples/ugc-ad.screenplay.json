@@ -1,0 +1,28 @@
+{
+  "format": "ugc_ad",
+  "title": "Desk lamp that stops the 3 pm headache",
+  "logline": "A creator shows how a warm, dimmable desk lamp replaced the harsh ceiling light she worked under.",
+  "aspect": "9:16",
+  "characters": [
+    {"id": "maya", "name": "Maya", "role": "creator", "look": "woman in her late twenties, shoulder-length dark curly hair, oversized sage sweater, small gold hoop earrings, home office with plants",
+     "voice": "warm, friendly American alto, relaxed pace, slight smile in the voice", "traits": ["practical", "a little funny"]}
+  ],
+  "scenes": [
+    {"id": "s1", "beat": "hook", "place": "home office desk", "time": "afternoon", "mood": "flat cold ceiling light",
+     "shots": [{"camera": "selfie_closeup", "action": "Maya squints up at the ceiling light, then leans into the phone.",
+                "lines": [{"speaker": "maya", "text": "Okay, this is why my eyes hurt by three every day.", "emotion": "frustrated", "delivery": "normal", "gesture": "points up at the light, rubs her eyes"}]}]},
+    {"id": "s2", "beat": "problem", "place": "home office desk", "time": "afternoon", "mood": "flat cold ceiling light",
+     "shots": [{"camera": "selfie_medium", "action": "She tilts the phone to show the glare on her monitor.",
+                "lines": [{"speaker": "maya", "text": "One harsh light from above, glare all over my screen.", "emotion": "worried", "delivery": "normal", "gesture": "tilts the phone toward the glare"}]}]},
+    {"id": "s3", "beat": "solution", "place": "home office desk", "time": "afternoon", "mood": "warm lamp light fills the frame",
+     "shots": [{"camera": "insert", "action": "Her hand switches the lamp on and slides its dimmer; the light warms.", "seconds": 3, "lines": []},
+               {"camera": "selfie_closeup", "action": "Maya relaxes back in the warm light.",
+                "lines": [{"speaker": "maya", "text": "So I switched to this lamp. It dims, and the light gets warmer.", "emotion": "relieved", "delivery": "soft", "gesture": "slides the dimmer, sighs and sits back"}]}]},
+    {"id": "s4", "beat": "proof", "place": "home office desk", "time": "evening", "mood": "warm lamp light",
+     "shots": [{"camera": "selfie_medium", "action": "She angles the lamp head away from the screen.",
+                "lines": [{"speaker": "maya", "text": "The head turns, so the light hits my desk and not my monitor.", "emotion": "happy", "delivery": "normal", "gesture": "turns the lamp head with one finger"}]}]},
+    {"id": "s5", "beat": "cta", "place": "home office desk", "time": "evening", "mood": "warm lamp light",
+     "shots": [{"camera": "selfie_closeup", "action": "Maya smiles and points down toward the caption.",
+                "lines": [{"speaker": "maya", "text": "Link's below if your eyes need a break too.", "emotion": "confident", "delivery": "normal", "gesture": "points down, small smile"}]}]}
+  ]
+}

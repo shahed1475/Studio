@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "note": "Screenplay formats beside the channel's documentary and Short (formats.py). Each card gives the writer its beats, its rules and the fields every line must carry, and gives the linter its limits. Cards add rules; they never relax the honesty rules (no invented facts, no fake testimonials, AI people are disclosed). Research behind them: docs/studio/SCREENPLAY_FORMATS.md.",
+  "emotions": ["neutral", "happy", "excited", "amused", "tender", "proud", "relieved", "sad", "worried", "afraid", "angry", "frustrated", "surprised", "disgusted", "embarrassed", "determined", "sarcastic", "curious", "skeptical", "confident"],
+  "deliveries": ["normal", "whisper", "soft", "loud", "shout", "laugh", "sigh", "cry", "gasp", "pause", "fast", "slow"],
+  "cameras": ["wide", "medium", "close_up", "extreme_close_up", "over_shoulder", "two_shot", "pov", "selfie_closeup", "selfie_medium", "insert", "top_down", "tracking", "push_in", "pull_out", "low_angle", "high_angle"],
+  "formats": {
+    "ugc_ad": {
+      "label": "UGC-style ad",
+      "aspect": "9:16",
+      "seconds": [15, 45],
+      "words_per_second": 2.6,
+      "max_line_words": 22,
+      "hook_seconds": 3,
+      "hook_max_words": 12,
+      "max_characters": 2,
+      "beats": ["hook", "problem", "solution", "proof", "cta"],
+      "required_beats": ["hook", "problem", "solution", "cta"],
+      "rules": [
+        "One creator talks to the phone camera in the first person, in everyday words with contractions, as a recommendation to a friend.",
+        "Line 1 is the hook and lands in the first 3 seconds: a curiosity line, a problem call-out, a discovery or a skeptic-to-convert opener. Never open with the brand name or a greeting.",
+        "The problem is one specific, believable frustration the viewer already has, said in one sentence.",
+        "Show the product solving it on screen (an insert or demo shot), one benefit per line.",
+        "Proof uses only the claims listed in the brief, word for word in meaning. No invented numbers, ratings, reviews, before/after results or time spent using the product.",
+        "The actor is an AI presenter, not a real customer: never write 'I bought this', 'verified buyer', 'real review', 'not sponsored' or any line that presents an invented personal experience as a testimonial unless the brief marks it as the brand's own fictional persona.",
+        "End with one short, casual call to action that names the next step.",
+        "Every line names its speaker, an emotion from the list, and a small gesture or action (holding the product up, a pause, a laugh)."
+      ]
+    },
+    "cartoon_episode": {
+      "label": "Animated cartoon episode",
+      "aspect": "16:9",
+      "seconds": [60, 420],
+      "words_per_second": 2.3,
+      "max_line_words": 20,
+      "hook_seconds": 8,
+      "hook_max_words": 20,
+      "max_characters": 6,
+      "beats": ["cold_open", "want", "obstacle", "escalation", "low_point", "turn", "payoff", "button"],
+      "required_beats": ["cold_open", "want", "obstacle", "turn", "payoff"],
+      "rules": [
+        "Open cold on a visual gag or a strange moment before any explanation.",
+        "The star says or shows what they want early; what they want must clash with what the obstacle or villain wants.",
+        "Each act ends with the star in more trouble; escalate at least twice.",
+        "The turn comes from the star's own decision and trait, never from luck or an outside rescue.",
+        "Show, don't tell: action lines carry the story; dialogue is short, snappy and in each character's own voice.",
+        "Every scene goes out on a laugh line or a strong image, and the episode ends on a button gag.",
+        "Keep each character's look, colours and voice exactly as the cast sheet says, in every shot.",
+        "Every line names its speaker, an emotion, a delivery and a gesture or pose, so voice and animation can act it."
+      ]
+    },
+    "short_film": {
+      "label": "Realistic short film",
+      "aspect": "16:9",
+      "seconds": [120, 900],
+      "words_per_second": 2.2,
+      "max_line_words": 30,
+      "hook_seconds": 15,
+      "hook_max_words": 30,
+      "max_characters": 6,
+      "max_narration_share": 0.15,
+      "beats": ["opening_image", "setup", "inciting_incident", "rising_action", "midpoint", "crisis", "climax", "resolution"],
+      "required_beats": ["setup", "inciting_incident", "climax", "resolution"],
+      "rules": [
+        "Three acts: about a quarter setup, half confrontation, a quarter resolution; the inciting incident by the first tenth.",
+        "One protagonist with a clear want and a deeper need; the climax forces a choice between them.",
+        "Write subtext: characters rarely say what they feel. Let action, pauses and objects carry emotion; avoid on-the-nose lines such as 'I feel so sad'.",
+        "Each scene changes something: the emotional value at its end differs from its start.",
+        "Narration, if any, stays under 15 percent of the spoken words.",
+        "Describe body language and blocking in each shot (where people stand, what their hands do, where they look).",
+        "Realistic people are AI-generated: the hand-off marks the film for each platform's AI label; never write a real, living person.",
+        "Every line names its speaker, an emotion, a delivery and a gesture."
+      ]
+    }
+  }
+}
