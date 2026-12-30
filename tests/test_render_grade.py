@@ -14,6 +14,21 @@ import render
 ff = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="no ffmpeg")
 
 
+def _ffmpeg_version() -> tuple[int, int]:
+    """(major, minor) of the ffmpeg on PATH, (0, 0) when it cannot be read (a git build prints no number)."""
+    import re
+    head = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.split("\n", 1)[0]
+    m = re.match(r"ffmpeg version n?(\d+)\.(\d+)", head)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
+# The BT.709 conversion relies on ffmpeg 7.1's "YUV colorspace negotiation for codecs and filters" (FFmpeg 7.1 changelog): from 7.1 the output's
+# -colorspace bt709 also picks the matrix of the automatic RGB-to-YUV step. ffmpeg 6.1 tags the file BT.709 but still converts with BT.601
+# (measured 30 Dec 2026 on 6.1.1: 212,72,36). The studio's own ffmpeg is 7.1 (render.BT709); an older one is skipped by name, not passed.
+ff71 = pytest.mark.skipif(not shutil.which("ffmpeg") or (0, 0) < _ffmpeg_version() < (7, 1),
+                          reason="ffmpeg older than 7.1: it converts RGB with BT.601 whatever the tags say; the studio needs 7.1 for true colours")
+
+
 def test_every_encode_is_tagged_bt709_and_the_old_grade_is_gone():
     v = render._venc("18", "veryfast")
     for flag, val in (("-colorspace", "bt709"), ("-color_primaries", "bt709"), ("-color_trc", "bt709"), ("-color_range", "tv")):
@@ -30,7 +45,7 @@ def _rgb(path: Path) -> np.ndarray:
     return np.frombuffer(raw, np.uint8).reshape(-1, 3).astype(int)
 
 
-@ff
+@ff71
 def test_a_colour_plays_back_as_it_was_drawn_when_read_as_bt709(tmp_path):
     src = tmp_path / "red.png"
     Image.new("RGB", (64, 64), (200, 60, 40)).save(src)
