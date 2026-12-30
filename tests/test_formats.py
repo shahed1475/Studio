@@ -118,3 +118,13 @@ def test_cli_lint_exit_codes(tmp_path, capsys):
     bad.write_text(json.dumps({"format": "ugc_ad"}))
     assert formats.main(["lint", str(bad)]) == 1
     assert formats.main(["bogus"]) == 2
+
+
+def test_cli_reports_missing_or_broken_input_files(tmp_path, capsys):
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json")
+    assert formats.main(["lint", str(tmp_path / "nope.json")]) == 2 and "no screenplay file" in capsys.readouterr().out
+    assert formats.main(["lint", str(broken)]) == 2 and "cannot be read" in capsys.readouterr().out
+    assert formats.main(["lint", str(ROOT / "examples" / "ugc-ad.screenplay.json"), str(broken)]) == 2
+    assert formats.main(["prompt", "ugc_ad", str(broken)]) == 2
+    assert formats.main(["prompt", "opera"]) == 2 and "unknown format" in capsys.readouterr().out

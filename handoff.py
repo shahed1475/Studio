@@ -91,9 +91,26 @@ def _description(meta: dict) -> str:
         return str(meta.get("description", "")) + "\n\nNarration is AI-generated."
 
 
+class BadRecord(ValueError):
+    """The folder has no readable meta.json, so no package can be made."""
+
+
+def read_meta(folder: Path) -> dict:
+    path = Path(folder) / "meta.json"
+    try:
+        meta = json.loads(path.read_text())
+    except FileNotFoundError as e:
+        raise BadRecord(f"no meta.json in {Path(folder).name}") from e
+    except (OSError, ValueError) as e:
+        raise BadRecord(f"meta.json in {Path(folder).name} cannot be read: {type(e).__name__}: {str(e)[:120]}") from e
+    if not isinstance(meta, dict):
+        raise BadRecord(f"meta.json in {Path(folder).name} is not a JSON object")
+    return meta
+
+
 def build(folder: Path, now: dt.datetime | None = None) -> dict:
     folder = Path(folder)
-    meta = json.loads((folder / "meta.json").read_text())
+    meta = read_meta(folder)
     vertical = meta.get("format") in ("short", "ugc_ad") or str(meta.get("aspect", "")) == "9:16"
     video = folder / "video.mp4"
     desc = _description(meta)
@@ -145,10 +162,11 @@ def main(argv: list[str]) -> int:
     import config
 
     folder = config.OUT / argv[0]
-    if not (folder / "meta.json").is_file():
-        print(f"no video folder {argv[0]} in {config.OUT}")
+    try:
+        path = write(folder)
+    except BadRecord as e:
+        print(f"no package: {e}")
         return 2
-    path = write(folder)
     pkg = json.loads(path.read_text())
     print(f"{path}: {'ready' if pkg['ready'] else 'not ready: ' + '; '.join(pkg['blockers'])}")
     return 0

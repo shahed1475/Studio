@@ -69,7 +69,21 @@ def test_a_folder_without_a_record_raises_for_build_but_the_cli_reports(tmp_path
     import pytest
 
     (tmp_path / "empty").mkdir()
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(handoff.BadRecord, match="no meta.json"):
         handoff.build(tmp_path / "empty")
     monkeypatch.setattr(config, "OUT", tmp_path)
     assert handoff.main(["empty"]) == 2
+
+
+def test_a_broken_record_is_reported_not_a_crash(tmp_path, monkeypatch, capsys):
+    import config
+    import pytest
+
+    for name, body in (("broken", "{not json"), ("listy", "[1, 2]")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "meta.json").write_text(body)
+        with pytest.raises(handoff.BadRecord):
+            handoff.build(tmp_path / name)
+    monkeypatch.setattr(config, "OUT", tmp_path)
+    assert handoff.main(["broken"]) == 2 and "cannot be read" in capsys.readouterr().out
+    assert not (tmp_path / "broken" / "handoff.json").exists()

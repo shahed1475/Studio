@@ -259,6 +259,17 @@ def write(name: str, brief: dict, chat=None, rounds: int = REVISE_ROUNDS) -> dic
     return {"screenplay": draft, "issues": issues, "ok": ok(issues), "rounds": done, "seconds": seconds(draft) if draft.get("scenes") and draft.get("format") in names() else 0}
 
 
+def _read_json(path: str, what: str):
+    """A file given on the command line, or None after saying why it cannot be used."""
+    try:
+        return json.loads(Path(path).read_text())
+    except FileNotFoundError:
+        print(f"no {what} file at {path}")
+    except (OSError, ValueError) as e:
+        print(f"the {what} file {path} cannot be read: {type(e).__name__}: {str(e)[:120]}")
+    return None
+
+
 def main(argv: list[str]) -> int:
     if not argv or argv[0] == "list":
         for n in names():
@@ -266,12 +277,17 @@ def main(argv: list[str]) -> int:
             print(f"{n}: {c['label']}, {c['aspect']}, {c['seconds'][0]} to {c['seconds'][1]} s")
         return 0
     if argv[0] == "prompt" and len(argv) >= 2:
-        brief = json.loads(Path(argv[2]).read_text()) if len(argv) > 2 else {}
+        brief = _read_json(argv[2], "brief") if len(argv) > 2 else {}
+        if brief is None or argv[1] not in names():
+            print("" if brief is None else f"unknown format {argv[1]!r}; known: {', '.join(names())}")
+            return 2
         print(prompt(argv[1], brief))
         return 0
     if argv[0] == "lint" and len(argv) >= 2:
-        play = json.loads(Path(argv[1]).read_text())
-        brief = json.loads(Path(argv[2]).read_text()) if len(argv) > 2 else {}
+        play = _read_json(argv[1], "screenplay")
+        brief = _read_json(argv[2], "brief") if len(argv) > 2 else {}
+        if play is None or brief is None:
+            return 2
         issues = lint(play, brief)
         for i in issues:
             print(f"[{i['severity']}] {i['where']}: {i['what']}")
