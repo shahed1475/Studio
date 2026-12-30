@@ -1,20 +1,20 @@
-"""A finished video's hand-off package for an outside scheduler (the owner's own posting software for YouTube, Facebook, Instagram and TikTok).
+"""A finished video's posting kit for an outside scheduler (the owner's own posting software for YouTube, Facebook, Instagram and TikTok).
 
 `build(folder)` reads `output/<slug>/meta.json` and returns one JSON manifest: the files (video, thumbnail or Short cover, captions), the title, the description
 exactly as YouTube receives it (credits and the AI note included, `compliance.final_description`), per-platform captions cut to each platform's limit, the
-publish time if one is set, and an AI-disclosure block that names the label each platform asks for. `write(folder)` saves it as `handoff.json` next to the video.
+publish time if one is set, and an AI-disclosure block that names the label each platform asks for. `write(folder)` saves it as `postkit.json` next to the video.
 
 The package never says a video is ready unless the studio's own gates say so: approved, reviewed as a pass, no open invented-facts warning, no hold, the file
 present. A blocked package is still written, with `ready` false and the reasons, so the scheduler can show why. Nothing is uploaded or posted from here.
 
-    python handoff.py <video folder name>       # writes output/<name>/handoff.json and prints where
+    python postkit.py <video folder name>       # writes output/<name>/postkit.json and prints where
 """
 import datetime as dt
 import json
 import sys
 from pathlib import Path
 
-SCHEMA = "studio.handoff/1"
+SCHEMA = "studio.postkit/1"
 # Caption limits: YouTube title 100 characters and description 5000 bytes (compliance.py). The other captions are cut conservatively; check each platform before raising them.
 LIMITS = {"youtube_title": 100, "instagram_caption": 2200, "tiktok_caption": 2200, "facebook_caption": 5000}
 DISCLOSURE_PAGES = {
@@ -148,7 +148,7 @@ def build(folder: Path, now: dt.datetime | None = None) -> dict:
 
 def write(folder: Path) -> Path:
     folder = Path(folder)
-    out = folder / "handoff.json"
+    out = folder / "postkit.json"
     tmp = out.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(build(folder), ensure_ascii=False, indent=1))
     tmp.replace(out)  # written whole or not at all: the scheduler never reads half a file
