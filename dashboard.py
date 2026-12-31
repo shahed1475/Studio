@@ -67,7 +67,7 @@ def videos() -> list[dict]:
     for m in config.OUT.glob("*/meta.json"):
         d = json.loads(m.read_text())
         v = m.parent / "video.mp4"
-        state = "uploaded" if d.get("video_id") else "approved" if d.get("approved") else "needs review"
+        state = "uploaded" if d.get("video_id") or d.get("exported_at") else "approved" if d.get("approved") else "needs review"
         out.append({
             "slug": m.parent.name, "title": d.get("title", m.parent.name), "format": d.get("format", "short"),
             "state": state, "video_id": d.get("video_id"), "topic": d.get("topic", ""),
