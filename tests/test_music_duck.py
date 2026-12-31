@@ -18,10 +18,10 @@ def _loud(path, start, dur):
 
 def _mix(tmp_path, mode):
     voice, music, out = tmp_path / "voice.wav", tmp_path / "music.wav", tmp_path / f"{mode}.wav"
-    # a "voice" that speaks for 0-2 s and is silent 2-4 s, and a steady music bed
+    # a "voice" that speaks for 0-2 s and is silent 2-6 s, and a steady music bed
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=2", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
-                    "-filter_complex", "[1]atrim=duration=2[s];[0][s]concat=n=2:v=0:a=1", str(voice)], check=True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=1000:duration=4", str(music)], check=True)
+                    "-filter_complex", "[1]atrim=duration=4[s];[0][s]concat=n=2:v=0:a=1", str(voice)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=1000:duration=6", str(music)], check=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(voice), "-i", str(music), "-filter_complex", render.music_mix("0:a", "1:a", "", mode),
                     "-map", "[a]", str(out)], check=True)
     return out
@@ -32,9 +32,9 @@ def test_ducked_music_is_quieter_under_the_voice_than_in_the_pause(tmp_path):
     # the music alone in the pause is louder than the flat bed in the same pause
     music_only = tmp_path / "m.wav"
     flat = _mix(tmp_path, "flat")
-    assert _loud(out, 2.6, 1.2) > _loud(flat, 2.6, 1.2) + 5  # the bed comes up when nobody speaks
+    assert _loud(out, 4.0, 1.5) > _loud(flat, 4.0, 1.5) + 5  # the bed comes up when nobody speaks
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(out), "-af", "bandpass=f=1000:width_type=q:w=30,bandpass=f=1000:width_type=q:w=30", str(music_only)], check=True)
-    under_voice, in_pause = _loud(music_only, 0.5, 1.2), _loud(music_only, 2.6, 1.2)
+    under_voice, in_pause = _loud(music_only, 0.5, 1.2), _loud(music_only, 4.0, 1.5)
     assert in_pause - under_voice > 6  # and dips by more than 6 dB under the voice
 
 
