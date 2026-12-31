@@ -33,6 +33,7 @@
   python run.py branding "NAME" "TAGLINE"   profile picture, banner and description in branding/
   python run.py approve NAME     mark a reviewed video as ready to hand off
   python run.py google-trends    today's trending searches in the US, UK and Europe -> data/trends/google/
+  python run.py space [--clean] [--days N]   what each folder takes; --clean removes set-aside videos, cache and old hand-off packages
   python run.py fetch TASK       the download agent: e.g. fetch "8 clips of northern lights" -> licensed files and credits in library/
   python run.py film search WORDS | film make ID | film export NAME   public-domain films for the movie channel (films/)
   python run.py profiles       the channels (config/channels/) and the platforms each posts to
@@ -1634,6 +1635,20 @@ def main() -> None:
         import serverstate
 
         print(serverstate.markdown(serverstate.snapshot()))
+    elif a[0] == "space":  # what takes room, and an owner-run clean-up of set-aside videos, cache and old hand-off packages (diskspace.py)
+        import diskspace
+
+        days = int(a[a.index("--days") + 1]) if "--days" in a and a.index("--days") + 1 < len(a) else diskspace.DEFAULT_DAYS
+        r = diskspace.report(days=days)
+        for row in r["places"]:
+            extra = f", {diskspace.human(row['old_bytes'])} older than {days} days can go" if row["old_items"] else ""
+            print(f"{row['folder']:<11} {diskspace.human(row['bytes']):>9}{extra}")
+        print(f"free on this disk: {diskspace.human(r['free_bytes'])}")
+        if "--clean" in a:
+            out = diskspace.clean(days=days)
+            print(f"removed {len(out['removed'])} items, freed {diskspace.human(out['freed_bytes'])}")
+        elif r["removable"]:
+            print(f"run `python run.py space --clean` to remove {len(r['removable'])} items ({diskspace.human(r['removable_bytes'])}); output/ is never touched")
     elif a[0] == "backup":
         import backup
 
