@@ -4,11 +4,11 @@ import json
 import config
 
 FILE = config.ROOT / "edit_profile.json"
-DEFAULTS = {"target_lufs": -14.0, "sentence_pause_ms": 120, "motion": 2, "caption_pos": "bottom"}  # motion: 0 plain, 1 camera shots and word captions, 2 also crossfades and film grain
+DEFAULTS = {"target_lufs": -14.0, "sentence_pause_ms": 120, "motion": 2, "caption_pos": "bottom", "music_mix": "duck"}  # motion: 0 plain, 1 camera shots and word captions, 2 also crossfades and film grain
 LIMITS = {"target_lufs": (-17.0, -12.0), "sentence_pause_ms": (100, 900), "motion": (0, 2)}  # the quiet end stays inside what the reviewer accepts (reviewer.LOUD_RANGE is -17.5 to -12): on 27 Oct the growth agent's "calm bedtime voice" strategies took the target from -16 to -18, which the reviewer warned about on every new video
 SHORT_PAUSE_MAX_MS = 250  # a Short must fit about 58 seconds: a 600 ms breath between 11 lines adds 6 seconds the script was not written for
 INTS = ("sentence_pause_ms", "motion")
-CHOICES = {"caption_pos": ("bottom", "top")}  # where subtitles sit: never in the middle of the picture
+CHOICES = {"caption_pos": ("bottom", "top"), "music_mix": ("duck", "flat")}  # where subtitles sit (never in the middle of the picture); music_mix: duck lowers the music while the voice speaks, flat keeps it at one level
 
 
 def validate(raw: dict) -> dict:

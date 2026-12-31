@@ -9,7 +9,7 @@ import tts
 
 def test_defaults_when_no_file(tmp_path, monkeypatch):
     monkeypatch.setattr(editprofile, "FILE", tmp_path / "p.json")
-    assert editprofile.load() == {"target_lufs": -14.0, "sentence_pause_ms": 120, "motion": 2, "caption_pos": "bottom"}
+    assert editprofile.load() == {"target_lufs": -14.0, "sentence_pause_ms": 120, "motion": 2, "caption_pos": "bottom", "music_mix": "duck"}
 
 
 def test_validate_drops_unknown_and_out_of_range():
@@ -151,3 +151,8 @@ def test_a_video_may_ask_for_a_louder_target_but_never_outside_what_the_reviewer
     assert editprofile.lufs_for({}, prof) == -16.0
     for bad in (-9.0, -30.0, "loud", None):
         assert editprofile.lufs_for({"target_lufs": bad}, prof) == -16.0  # outside LIMITS or not a number: the profile's own target
+
+
+def test_music_mix_takes_only_duck_or_flat():
+    assert editprofile.validate({"music_mix": "flat"}) == {"music_mix": "flat"}
+    assert editprofile.validate({"music_mix": "loud"}) == {}
