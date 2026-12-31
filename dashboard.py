@@ -133,7 +133,7 @@ def extra_llm_status() -> dict:
     st = load_settings()
     m = st.get("extra_llm_models") or {}
     return {"key": "saved" if st.get("extra_llm_key") else "", "on": bool(st.get("extra_llm_on")), "url": st.get("extra_llm_url", ""), "local": bool(st.get("extra_llm_local")),
-            "script": m.get("script", ""), "review": m.get("review", "")}
+            "script": m.get("script", ""), "review": m.get("review", ""), "presets": __import__("llm").extra_presets()}
 
 
 def yt_status() -> dict:

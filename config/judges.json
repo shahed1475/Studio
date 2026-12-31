@@ -18,6 +18,7 @@
  "slot_b": {
   "openrouter": {
    "prefer": [
+    "z-ai/glm-5.3:free",
     "deepseek/deepseek-chat-v3-0324:free",
     "deepseek/deepseek-r1-0528:free"
    ],

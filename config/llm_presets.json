@@ -1,0 +1,20 @@
+{
+  "_read": "Quick-fill choices for Settings > Extra model provider. Edit names here when a provider renames a model; press Test it in Settings to check them against the provider's own list. Checked 31 Dec 2026.",
+  "presets": [
+    {"id": "zai", "name": "Z.AI GLM (free Flash models)", "url": "https://api.z.ai/api/paas/v4", "local": false,
+     "script": "glm-4.7-flash", "review": "",
+     "note": "Free key at z.ai. The Flash models are free, about 1,000 requests a day. GLM writes; the studio's free judges review."},
+    {"id": "huggingface", "name": "Hugging Face router (DeepSeek, Kimi and more)", "url": "https://router.huggingface.co/v1", "local": false,
+     "script": "deepseek-ai/DeepSeek-V3-0324", "review": "moonshotai/Kimi-K2-Instruct",
+     "note": "Token from huggingface.co/settings/tokens. Needs Hugging Face PRO ($2 of usage a month included) or bought credit; a free account gets no usage."},
+    {"id": "deepseek", "name": "DeepSeek (cheap, paid)", "url": "https://api.deepseek.com/v1", "local": false,
+     "script": "deepseek-chat", "review": "",
+     "note": "Key from platform.deepseek.com. Pay as you go, among the cheapest strong writers."},
+    {"id": "kimi", "name": "Moonshot Kimi (paid)", "url": "https://api.moonshot.ai/v1", "local": false,
+     "script": "kimi-k2.5", "review": "",
+     "note": "Key from platform.moonshot.ai. Pay as you go."},
+    {"id": "freellmapi", "name": "FreeLLMAPI proxy on this PC", "url": "http://127.0.0.1:31415/v1", "local": true,
+     "script": "auto", "review": "",
+     "note": "Your own proxy that rotates free keys. Name the judge models it offers; auto is never a judge."}
+  ]
+}
