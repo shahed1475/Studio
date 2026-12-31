@@ -1,4 +1,16 @@
-# Dashboard button audit (21 Nov 2026)
+# Dashboard button audit
+
+## 31 Dec 2026 run (after the hand-off, channels, platforms, films, download and trends changes)
+
+Same tool, same rules: a copy of the studio with no keys, logins or settings, `run.py` replaced by a stand-in that only records the job, every outside connection pointed at a dead proxy, headless Chrome 160. 7.8 minutes.
+
+- Controls: 203. Works: **147**. Errors: **0**. JavaScript errors: **0**. Server tracebacks: **0**. Refused with a clear message: 2 (an empty task on Tasks, and the extra provider address, which has no settings in the copy). Disabled (not clicked): 17.
+- Phone widths 360 px and 412 px: no page scrolls sideways.
+- 22 "no visible effect" rows were checked and are expected: a tab that was already open, weekday selects that apply on Save, the Claude model selects (disabled without a key), the bell and night switch on /now, /footage and /channels (those pages forward to the dashboard, whose switch changes the page's root, outside what the audit compares), and Keep screen on (headless Chrome has no screen to keep on).
+- Jobs the buttons asked for (recorded, not run): 9: autopilot tick, trends, comments, agent (twice), doc, ideas, research, branding.
+- The copy had no videos in output/, so the video pages and the Hand off now button were checked by the tests (tests/test_handoff.py, tests/test_ui_behaviour.py: 24 browser tests pass) rather than clicked here.
+
+## 21 Nov 2026 run
 
 Every visible button, switch, checkbox, select and disclosure of the dashboard was clicked with a real mouse event in headless Chrome by `tools/dashboard_button_audit.py`, on a **copy** of the studio (no .env, token, client secret, settings or login files; `run.py` replaced by a stand-in that only records the job; every outside connection pointed at a dead proxy). The live studio was never clicked. Started 2026-11-21 11:50:34 UTC, 9.8 minutes.
 
