@@ -1255,6 +1255,8 @@ function gControls(){
   <div class="panel pad stack" style="margin-top:12px"><h2>How new videos look</h2>
     <div><label>Subtitles</label><div class="row" style="gap:8px">${[["bottom","Bottom"],["top","Top"]].map(([k,l])=>`<button class="btn ${p.caption_pos===k?"":"quiet"}" aria-pressed="${p.caption_pos===k}" onclick="agProfile('caption_pos','${k}')">${l}</button>`).join("")}</div>
       <div class="help">Never in the middle of the picture. Bottom sits above YouTube's own title text.</div></div>
+    <div><label>Music under the voice</label><div class="row" style="gap:8px">${[["duck","Film mix: dips while the voice speaks"],["flat","One steady level"]].map(([k,l])=>`<button class="btn ${p.music_mix===k?"":"quiet"}" aria-pressed="${p.music_mix===k}" onclick="agProfile('music_mix','${k}')">${l}</button>`).join("")}</div>
+      <div class="help">The film mix plays the music louder in the pauses and pulls it down under every spoken line, the way films and trailers are mixed.</div></div>
     <div><label>Movement</label><div class="row" style="gap:8px;flex-wrap:wrap">${[[0,"Plain"],[1,"Camera moves"],[2,"Full: dissolves and film grain"]].map(([k,l])=>`<button class="btn ${p.motion===k?"":"quiet"}" aria-pressed="${p.motion===k}" onclick="agProfile('motion',${k})">${l}</button>`).join("")}</div>
       <div class="help">Camera moves give one picture several different shots. Loudness is ${esc(p.target_lufs)} LUFS and the pause between sentences is ${esc(p.sentence_pause_ms)} ms.</div></div></div>`;
 }
