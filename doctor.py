@@ -274,7 +274,7 @@ def can_spend() -> bool:
     import llm
 
     try:
-        return bool(llm.api_key()) and llm.spent_today() < llm.load_config()["daily_budget_usd"] - 0.3
+        return bool(llm.api_key()) and llm.budget_open(0.3)
     except Exception:
         return False
 

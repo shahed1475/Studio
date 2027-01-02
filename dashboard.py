@@ -885,6 +885,8 @@ class H(BaseHTTPRequestHandler):
             self.send_json(risk_view())
         elif u.path == "/api/agent":
             self.send_json(agent_view())
+        elif u.path == "/api/free":
+            self.send_json(__import__("freesetup").view())
         elif u.path == "/api/llm":
             self.send_json(llm_view())
         elif u.path == "/api/youtube":
@@ -1129,7 +1131,7 @@ class H(BaseHTTPRequestHandler):
             cfg = llm.load_config()
             cfg.update({k: v for k, v in clean.items() if k != "models"})
             cfg["models"].update(clean.get("models", {}))
-            if (cfg["enabled"] or cfg["free"]) and not (llm.api_key() or llm.anthropic_key() or (key or "").strip() or (akey or "").strip()):
+            if not llm.zero_dollar(cfg) and (cfg["enabled"] or cfg["free"]) and not (llm.api_key() or llm.anthropic_key() or (key or "").strip() or (akey or "").strip()):
                 raise ValueError("save your OpenRouter or Anthropic key before turning it on")
             llm.save_config(cfg)
             st = load_settings()
@@ -1155,6 +1157,20 @@ class H(BaseHTTPRequestHandler):
                 st["openrouter_key"] = key
                 save_settings(st)
             return {"ok": True}
+        if path in ("/api/free/on", "/api/free/key"):  # the studio at $0 (freesetup.py); the view never holds a key
+            import freesetup
+
+            if __import__("tenantmode").is_tenant():
+                raise ValueError("not available in a user studio")
+            if path == "/api/free/on":
+                return freesetup.turn_on()
+            st, env, value = load_settings(), str(b.get("env", "")), str(b.get("value", "")).strip()
+            new = freesetup.put_key(st, env, value)
+            field = next((k for k in new if k != "free_keys" and new.get(k) != st.get(k)), None)
+            if field:
+                _check_key_field(st, field, value)
+            save_settings(new)  # owner-only file
+            return freesetup.view()
         if path == "/api/llm/test":
             import llm
 

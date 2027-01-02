@@ -308,6 +308,8 @@ def build_state(now: dt.datetime, cfg: dict) -> dict:
         cap = cfg.get("daily_budget_usd", llm.load_config()["daily_budget_usd"])
         spend_ok = llm.spent_today(now) < cap
         cap_left = cap - llm.spent_today(now)
+        if llm.zero_dollar():  # a $0 studio works on free models: there is no cap to run out of
+            spend_ok, cap_left = True, None
     except Exception:
         spend_ok, cap_left = True, None
     try:

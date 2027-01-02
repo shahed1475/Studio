@@ -39,7 +39,9 @@ def neurons(w: int, h: int) -> float:
 
 
 def have_keys() -> bool:
-    return bool(os.environ.get("CLOUDFLARE_ACCOUNT_ID") and os.environ.get("CLOUDFLARE_API_TOKEN"))
+    import llm
+
+    return bool(llm.free_key("CLOUDFLARE_ACCOUNT_ID") and llm.free_key("CLOUDFLARE_API_TOKEN"))
 
 
 def used_today(today: str | None = None) -> float:
@@ -131,7 +133,7 @@ def draw(prompt: str, kind: str, dest, style: str | None = None, fetch=None, now
     used = used_today(today)
     if used + cost > cap + 1e-9:
         return None
-    acc, tok = os.environ["CLOUDFLARE_ACCOUNT_ID"], os.environ["CLOUDFLARE_API_TOKEN"]
+    acc, tok = llm.free_key("CLOUDFLARE_ACCOUNT_ID"), llm.free_key("CLOUDFLARE_API_TOKEN")
     body, ctype = _multipart({"prompt": prompt[:1900], "width": w, "height": h})
     try:
         status, raw = (fetch or _fetch)(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/{MODEL}", {"Authorization": f"Bearer {tok}"}, body, ctype)

@@ -65,6 +65,7 @@ def _no_real_provider_model_list(monkeypatch):
     llm._catalog.clear()
     llm._WRITERS.clear()
     llm._served.clear()
+    llm.LAST_REVIEW.clear()  # a review answered in one test must not be read as the next test's judges (2 Jan 2027: three fact-check tests failed by order)
 
 
 @pytest.fixture(autouse=True)

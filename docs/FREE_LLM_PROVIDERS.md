@@ -13,3 +13,11 @@ The studio's free path (`llm._free_chat`) asks, in order: Google AI Studio for r
 Not used: Cohere (trial keys not for commercial use), NVIDIA NIM (prototyping only), and Mistral, Together, Hugging Face, Cerebras, DeepSeek and GitHub Models, which a 20 Dec 2026 survey (vaaya.ai/blog/free-llm-api, a vendor's page) found paid-only, needing a card, or retired. Re-read each provider's own page before relying on a limit.
 
 Only `llm.py` sends requests to a model host (tests/test_model_routing.py); `freeproviders.py` only builds them.
+
+## Running the studio at $0
+
+A daily cap of **$0** is a lock (`llm.ZERO_DOLLAR`, `llm.zero_dollar()`): paid models, paid pictures, Claude and paid clips read as off, every free path reads as on, and `llm._post` refuses a request to any model that is not free. Work on free models is never held back by the cap (`llm.budget_open`). Set it with **Settings > Run the studio at $0**, or `python run.py free on`; `python run.py free` shows which free service does each job and which free keys are missing. The jobs, links and limits are in `config/free_setup.json` (`freesetup.py`). Free keys are read from `.env` first, then from Settings (`settings.json`, `free_keys`); they are never shown.
+
+Raising the cap later switches nothing on by itself: paid models stay off until the owner ticks them.
+
+Not used for AI video clips, and why (read 2 Jan 2027): Google Flow gives 50 credits a day (about five short clips) by hand in its website only; the free plans of Kling, Hailuo, PixVerse and Dreamina put a watermark on the clip or give no commercial rights; the free APIs of Shotstack, D-ID and Synthesia are watermarked trials.

@@ -16,6 +16,7 @@
   python run.py policywatch      daily: has YouTube changed its rule pages?
   python run.py titletest        daily: weak title? suggest (or change) one, then check it was better
   python run.py report           daily: one plain-English summary in the activity feed (made, uploaded, coming, cost, problems)
+  python run.py free [on]        what runs the studio at $0, and which free keys are missing; on: set the daily cap to $0
   python run.py state            print the server-only settings (secrets hidden) as Markdown
   python run.py backup           nightly: copy the records and settings (no secrets, no videos) to backups/, seven kept
   python run.py recheck          hourly: review one uploaded video again; repair its metadata, or take a failing scheduled one back to private
@@ -1631,6 +1632,12 @@ def main() -> None:
         key = llm.api_key()
         out = dailyreport.run(credit=risk.credit_left(key) if key else None)
         print(out.get("text") if out.get("written") else "today's report was already written")
+    elif a[0] == "free":  # the studio at $0: which free service does each job, and the switch (freesetup.py)
+        import freesetup
+
+        if a[1:2] == ["on"]:
+            freesetup.turn_on()
+        print(freesetup.text())
     elif a[0] == "state":
         import serverstate
 
