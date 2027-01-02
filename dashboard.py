@@ -494,8 +494,8 @@ def autopilot_view() -> dict:
 def start_job(cmd: str, args: list[str]) -> str:
     if cmd not in ALLOWED_JOBS:
         raise ValueError("unknown job")
-    if cmd == "film" and args[:1] != ["explain"] or cmd == "stage" and (args[:1] + [""])[0] not in ("ugc", "cartoon", "film"):
-        raise ValueError("unknown job")  # from the browser: a film explained, or a 3D film from an idea; never a file name
+    if cmd == "film" and (args[:1] + [""])[0] not in ("explain", "mix") or cmd == "stage" and (args[:1] + [""])[0] not in ("ugc", "cartoon", "film"):
+        raise ValueError("unknown job")  # from the browser: a film explained (free to use, or with the owner's own clips), or a 3D film from an idea; never a file name
     if any(j["status"] == "running" for j in JOBS.values()):
         raise RuntimeError("another job is still running")
     import autopilot
@@ -1212,13 +1212,24 @@ class H(BaseHTTPRequestHandler):
             self.send_json({"error": f"{e}"}, 400)
 
     def do_PUT(self):
-        """One use: the owner's own edit of a video (replace_video). The same host, origin and login checks as do_POST; the file is streamed to disk, never held in memory."""
+        """Two uses: the owner's own edit of a video (replace_video) and the owner's own clips (myclips.add). The same host, origin and login checks as do_POST; the file is streamed to disk, never held in memory."""
         host, origin, u = self.headers.get("Host", ""), self.headers.get("Origin", ""), urlparse(self.path)
         self.close_connection = True  # a refused upload is not read to its end
         if host not in allowed_hosts() or (origin and urlparse(origin).netloc != host):
             return self.send_json({"error": "forbidden"}, 403)
         if not self._authed():
             return self.send_json({"error": "sign in again"}, 401)
+        if u.path == "/api/library/add":
+            import myclips
+            import tenantmode
+
+            if tenantmode.is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                return self.send_json(myclips.add(self.rfile, int(self.headers.get("Content-Length") or 0), q.get("set", ""), q.get("name", ""), q.get("basis", ""), q.get("note", ""), q.get("shows", "")))
+            except Exception as e:
+                return self.send_json({"error": f"{e}"}, 400)
         if u.path != "/api/video/replace":
             return self.send_json({"error": "not found"}, 404)
         try:

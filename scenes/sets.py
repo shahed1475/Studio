@@ -227,12 +227,12 @@ class Room(Set):
         k = s["lamp"]
         set_emit(self.bulb, 40 * k)
         self.light.data.energy = 26 * k
-        self.cold.data.energy = 78 * (1 - 0.9 * k)
-        self.fill.data.energy = 20 + 16 * k
+        self.cold.data.energy = 110 * (1 - 0.8 * k)
+        self.fill.data.energy = 34 + 22 * k
         self.fill.data.color = (1.0, 0.93 - 0.10 * k, 0.88 - 0.25 * k)
         night = self.time in ("evening", "night")
         set_emit(self.glass, 0.35 if night else 1.6)
-        self.window.data.energy = 8 if night else 50
+        self.window.data.energy = 14 if night else 80
 
 
 class LampRoom(Set):

@@ -91,11 +91,6 @@ def film_clip(src: Path, start: float, seconds: float, out: Path, size=(1080, 19
 
 
 def build(spec: dict, out_root: Path | None = None, replace: bool = False) -> Path:
-    import editprofile
-    import render
-    import subtitles
-    import tts
-
     errors, warns = validate(spec)
     src = Path((spec.get("film") or {}).get("file") or "")
     if not errors and not src.exists():
@@ -107,16 +102,36 @@ def build(spec: dict, out_root: Path | None = None, replace: bool = False) -> Pa
     if late:
         raise ValueError(f"lines {late} start after the film ends ({length:.0f} s)")
     shape = spec.get("shape", "short")
-    size = LIMITS[shape]["size"]
+    film = spec["film"]
+    credit = f"Film: {film['title']} ({film['year']}), {film.get('director', '')}, public domain ({film['pd_basis']}); file page: {film['source_page']}"
+    return produce(spec, claim(spec, out_root, replace, "filmshort"), lambda i, l, seconds, out, size: film_clip(src, l["start"], seconds, out, size=size), {
+        "kind": "film", "built_by": "filmshort", "hold_reason": f"a film {shape} built by filmshort.py: the owner watches it and releases it", "credits": [credit],
+        "film": {k: v for k, v in film.items() if k != "file"}, "film_seconds": round(length, 1), "warnings": warns}, "The film's own soundtrack is not used.")
+
+
+def claim(spec: dict, out_root: Path | None, replace: bool, by: str) -> Path:
+    """The draft's new folder. One that exists is replaced only when asked and only when the same tool made it."""
     folder = (out_root or config.OUT) / (spec.get("slug") or numbershort.slug_of(spec["title"]))
     if folder.exists():
         try:
-            mine = records.read(folder).get("built_by") == "filmshort"
+            mine = records.read(folder).get("built_by") == by
         except (OSError, ValueError, records.RecordError):
             mine = False
         if not (replace and mine):
             raise FileExistsError(f"{folder.name} exists" + (" and was not made by this tool" if replace and not mine else " (pass replace=True to rebuild a folder this tool made)"))
         shutil.rmtree(folder)
+    return folder
+
+
+def produce(spec: dict, folder: Path, picture, meta: dict, sound_note: str) -> Path:
+    """Voice, captions, pictures and the record of a checked spec. `picture(i, line, seconds, out, size)` returns the file shown while line i is spoken."""
+    import editprofile
+    import render
+    import subtitles
+    import tts
+
+    shape = spec.get("shape", "short")
+    size = LIMITS[shape]["size"]
     work = folder / "work"
     work.mkdir(parents=True)
     lines = [l["text"] for l in spec["lines"]]
@@ -134,21 +149,16 @@ def build(spec: dict, out_root: Path | None = None, replace: bool = False) -> Pa
             numbershort.draw_card(l["card"], size).save(p)
             clips.append(p)
         else:
-            clips.append(film_clip(src, l["start"], durations[i] + 0.3, folder / "anim" / f"clip{i:02d}.mp4", size=size))  # a clip in a folder called anim plays once, never looped (render.py)
+            clips.append(picture(i, l, durations[i] + 0.3, folder / "anim" / f"clip{i:02d}.mp4", size))  # a clip in a folder called anim plays once, never looped (render.py)
     render.render(clips, durations, narration, ass, work, folder / "video.mp4", size=size, loudness=editprofile.lufs_for({}, prof), shots=False, crossfade=0.0, grain=False)
     words = subtitles.load_words(work / "words.json")
     shutil.copy(work / "words.json", folder / "words.json")
     subtitles.write_files(folder, subtitles.with_punctuation(words, lines))
-    film = spec["film"]
-    credit = f"Film: {film['title']} ({film['year']}), {film.get('director', '')}, public domain ({film['pd_basis']}); file page: {film['source_page']}"
-    meta = {
-        "title": spec["title"], "format": "short" if shape == "short" else "doc", "kind": "film", "built_by": "filmshort", "voice_style": spec.get("voice_style", "energetic"), "hold": True,
-        "hold_reason": f"a film {shape} built by filmshort.py: the owner watches it and releases it", "lines": [{"text": t, "visual": ""} for t in lines],
-        "description": (spec.get("description") or "").rstrip() + "\n\n" + credit + "\nScript and voice: ours (synthetic voice). The film's own soundtrack is not used.\n\nSources:\n" + "\n".join(f"- {s['title']}: {s['url']}" for s in spec["sources"]),
-        "tags": spec.get("tags", []), "sources": spec["sources"], "credits": [credit], "film": {k: v for k, v in film.items() if k != "file"}, "film_seconds": round(length, 1),
-        "limits": spec.get("limits", []), "warnings": warns, "durations": [round(x, 2) for x in durations],
-    }
-    records.create(folder, meta)
+    records.create(folder, {
+        "title": spec["title"], "format": "short" if shape == "short" else "doc", "voice_style": spec.get("voice_style", "energetic"), "hold": True, "lines": [{"text": t, "visual": ""} for t in lines],
+        "description": "\n\n".join(x for x in ((spec.get("description") or "").rstrip(), "\n".join([*meta["credits"], f"Script and voice: ours (synthetic voice). {sound_note}"]),
+                                              "Sources:\n" + "\n".join(f"- {s['title']}: {s['url']}" for s in spec["sources"])) if x),
+        "tags": spec.get("tags", []), "sources": spec["sources"], "limits": spec.get("limits", []), "durations": [round(x, 2) for x in durations], **meta})
     return folder
 
 
