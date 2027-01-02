@@ -271,7 +271,7 @@ def music_mix(voice: str, music: str, norm: str, mode: str | None = None) -> str
     mode = mode or __import__("editprofile").load().get("music_mix", "flat")
     tail = f",{norm}" if norm else ""
     if mode == "duck":
-        return (f"[{music}]volume=0.16[mbed];[{voice}]asplit=2[vmain][vkey];[mbed][vkey]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400[mduck];"
+        return (f"[{music}]volume=0.16[mbed];[{voice}]asplit=2[vmain][vkey];[mbed][vkey]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400:detection=peak:knee=1[mduck];"
                 f"[vmain][mduck]amix=inputs=2:duration=first:normalize=0{tail}[a]")
     return f"[{music}]volume=0.07[m];[{voice}][m]amix=inputs=2:duration=first:normalize=0{tail}[a]"
 
