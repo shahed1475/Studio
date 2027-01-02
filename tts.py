@@ -152,7 +152,7 @@ def timings(lines: list[str], work: Path) -> list[dict]:
     words, offset = [], 0.0
     for i, text in enumerate(lines):
         mp3 = work / f"t{i:02d}.mp3"
-        got = asyncio.run(_synth_line(spoken(text), mp3))
+        got = _voice_line(spoken(text), mp3, None)
         words += [(s + offset, e + offset, unspoken(w), i) for s, e, w in got]
         offset += _duration(mp3) + 0.12
     words_to_json(words, work / "words.json")
@@ -287,6 +287,24 @@ def _keep_line(mp3: Path, key: str, words: list) -> None:
         pass  # without the record the line is simply made again next time
 
 
+def _voice_hiccup(e: BaseException) -> bool:
+    """The service closed the connection, or sent nothing or only part of a line: its short bad spells, worth waiting out. Matched by class, never by name:
+    edge-tts 7.4.1 (pulled in by a rebuild on 30 Nov 2026) reports the common closure as a subclass, ConnectionClosedBeforeAudio, which a name test missed."""
+    kinds = tuple(k for k in (getattr(edge_tts.exceptions, n, None) for n in ("NoAudioReceived", "IncompleteAudio")) if k)
+    return isinstance(e, kinds)
+
+
+def _voice_line(said: str, mp3: Path, pros: dict | None) -> list:
+    """One line from the voice service. It drops connections in bursts, so a failed line waits and is asked again instead of losing the whole build."""
+    for attempt in range(5):
+        try:
+            return asyncio.run(_synth_line(said, mp3) if pros is None else _synth_line(said, mp3, pros))
+        except Exception as e:
+            if not _voice_hiccup(e) or attempt == 4:
+                raise
+            time.sleep(5 * (attempt + 1))
+
+
 def narrate(lines: list[str], work: Path, *args, **kwargs) -> tuple[Path, Path, list[float]]:
     """_narrate with the voice the owner chose. When the online voice is down and the voice on this PC is ready (localvoice.py), the whole narration is made with that
     one instead: a video never has two voices."""
@@ -327,14 +345,11 @@ def _narrate(lines: list[str], work: Path, pause: float = 0.12, motion: int = 0,
             part = mp3.with_name(mp3.stem + ".part.mp3")  # written aside and renamed only when complete: a cut mid-line never leaves a half line that looks finished
             if local:
                 words = localvoice.line(said, part, pros and pros["rate"])
-            for attempt in range(0 if local else 5):  # the voice service sometimes returns no audio for one line of a long film: wait and ask again instead of losing the whole build
+            else:
                 try:
-                    words = asyncio.run(_synth_line(said, part) if pros is None else _synth_line(said, part, pros))
-                    break
+                    words = _voice_line(said, part, pros)
                 except Exception as e:
-                    if type(e).__name__ != "NoAudioReceived" or attempt == 4:
-                        raise VoiceDown(str(e)) from e
-                    time.sleep(5 * (attempt + 1))
+                    raise VoiceDown(str(e)) from e
             if part.exists():  # (a test's stand-in voice may write nothing)
                 os.replace(part, mp3)
             _keep_line(mp3, key, words)

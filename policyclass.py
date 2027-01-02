@@ -9,6 +9,7 @@ answer every time, and text from a page cannot talk it into anything), then:
 - gives the owner one task and one notice.
 Page text is data: it is cleaned, cut short, and only ever stored or shown, never followed. Agents never release the hold (agenteval checks that)."""
 import datetime as dt
+import difflib
 import json
 import re
 from pathlib import Path
@@ -25,6 +26,25 @@ CONTENT_PAGES = ("Monetization policies", "Channel monetization (YPP) overview",
 API_PAGES = ("API: upload a video", "API: revision history")
 STRONG = re.compile(r"(?i)demoneti[sz]|not (be )?eligible|ineligible|terminat|must (disclose|label)|required to|no longer (allowed|eligible|permitted)|effective (immediately|as of)|"
                     r"inauthentic|mass[- ]produced|repetitive|templated|synthetic|ai[- ]generated|reused content|penalt|\bstrikes?\b|will be removed")
+# words that turn a near-copy into a different rule: a negation, a duty, a limit, or any number
+MEANING = re.compile(r"(?i)\b(not|no|never|cannot|can't|won't|must|may|will|now|only|unless|except|all|any|every)\b|\d")
+
+
+def _rewording(sentence: str, removed: list[str]) -> bool:
+    """True when the added sentence is a near-copy of a removed one and the words that differ carry no rule (25 Dec 2026: "Analytics data" renamed to
+    "Insights data" in a sentence that says "terminated" held every upload)."""
+    new = sentence.split()
+    for old in removed:
+        a = old.split()
+        sm = difflib.SequenceMatcher(None, a, new, autojunk=False)
+        if sm.ratio() < 0.85:
+            continue
+        changed = " ".join(w for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal" for w in a[i1:i2] + new[j1:j2])
+        if not STRONG.search(changed) and not MEANING.search(changed):
+            return True
+    return False
+
+
 DEPRECATION = re.compile(r"(?i)deprecat|no longer|removed|retire|sunset|discontinu|breaking change|will stop")
 
 
@@ -48,7 +68,8 @@ def classify(change: dict) -> dict:
     page, added = str(change.get("page", "")), [t for t in (_text(s, 300) for s in change.get("added", [])) if not _menu(t)]  # menu lines are not rules
     if page in CONTENT_PAGES:
         affects = "monetization" if any(w in page.lower() for w in ("monetization", "spam")) else "content"
-        strong = [s for s in added if STRONG.search(s)]
+        gone = [_text(s, 300) for s in change.get("removed", [])]
+        strong = [s for s in added if STRONG.search(s) and not _rewording(s, gone)]
         severity, lead = ("high", strong[0]) if strong else (("med", added[0]) if added else ("low", ""))
         why = "a sentence with a strong rule word was added" if strong else ("text was added" if added else "text was only removed")
     elif page in API_PAGES:

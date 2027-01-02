@@ -29,10 +29,10 @@ def test_the_example_spec_is_valid_and_clean():
     assert filmshort.validate(SPEC) == ([], [])
 
 
-def test_only_a_film_from_1930_or_earlier_is_allowed():
-    assert any("1930 or earlier" in e for e in filmshort.validate(spec(film=film(year=1931)))[0])
-    assert filmshort.validate(spec(film=film(year=1930)))[0] == []
-    assert any("1930 or earlier" in e for e in filmshort.validate(spec(film=film(year="1902")))[0])
+def test_only_a_film_that_is_96_years_old_is_allowed():
+    assert any("or earlier" in e for e in filmshort.validate(spec(film=film(year=filmshort.LAST_US_PD_YEAR + 1)))[0])
+    assert filmshort.validate(spec(film=film(year=filmshort.LAST_US_PD_YEAR)))[0] == []
+    assert any("or earlier" in e for e in filmshort.validate(spec(film=film(year="1902")))[0])
 
 
 @pytest.mark.parametrize("page", ["https://www.youtube.com/watch?v=abc", "https://example.com/film", "http://commons.wikimedia.org/wiki/File:x", "https://evilarchive.org/x", ""])

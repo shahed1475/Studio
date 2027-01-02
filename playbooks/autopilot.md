@@ -6,7 +6,7 @@ Every slot filled by a checked video, one broken video at a time, within the mon
 ## When
 Every 30 minutes.
 ## How
-Follow docs/AUTOPILOT.md. Read open tasks from other agents first; a reissued video is an ordinary draft.
+Follow docs/AUTOPILOT.md. Read open tasks from other agents first; a reissued video is an ordinary draft. A video is approved only after its pictures were read; an unread one waits.
 ## Pace
 Governor (governor.py): weekly caps per format, base 3 documentaries and 7 Shorts, tightened by repeated openings, one shared structure or one shared theme, frozen at the act level, never raised. YouTube states no upload limit; it judges templated, repetitive or mass-produced content across the channel. A slot over the cap is paused, not filled. Read the cap and its reasons from data/governor.json before explaining a gap in the schedule.
 ## House finishing

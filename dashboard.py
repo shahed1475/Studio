@@ -4,6 +4,7 @@
 Stdlib only. Binds to localhost; POSTs must come from the dashboard page itself.
 """
 import alerts
+import audience
 import json
 import os
 import re
@@ -484,7 +485,7 @@ def autopilot_view() -> dict:
         if d.get("publish_at"):
             when = dt.datetime.fromisoformat(d["publish_at"].replace("Z", "+00:00"))
             scheduled.append({**base, "publish_at": d["publish_at"], "uploaded": bool(d.get("video_id")), "final_check": ("passed" if (d.get("prelaunch") or {}).get("ok") else "failed" if d.get("prelaunch") else "pending"),
-                              "bd": scheduler.fmt_local(when, "Asia/Dhaka"), "us": scheduler.fmt_local(when, "America/New_York")})
+                              "bd": scheduler.fmt_local(when, "Asia/Dhaka"), "us": scheduler.fmt_local(when, audience.zone()), "viewers": audience.clocks(when)})
     scheduled.sort(key=lambda x: x["publish_at"])
     return {"scheduled": scheduled, "needs_you": needs, "repairing": repairing}
 
@@ -953,6 +954,13 @@ class H(BaseHTTPRequestHandler):
             self.send_json(nowview.build())
         elif u.path == "/channels":
             self.send_page_file("channels.html")
+        elif u.path == "/api/social":
+            import socialweb
+
+            try:
+                self.send_json(socialweb.view())
+            except ValueError as e:
+                self.send_json({"error": str(e)}, 400)
         elif u.path == "/api/channels":
             import channelsview
 
@@ -1166,6 +1174,17 @@ class H(BaseHTTPRequestHandler):
         if not self._authed():
             return self.send_json({"error": "sign in again"}, 401)
         n = int(self.headers.get("Content-Length") or 0)
+        if path == "/api/social/upload":  # the raw mp4 of a post the owner writes (socialown.py); not JSON
+            import socialown
+            import tenantmode
+
+            try:
+                if tenantmode.is_tenant():
+                    raise ValueError("not available in a user studio")
+                return self.send_json({"id": socialown.save_media(self.rfile, n)})
+            except Exception as e:
+                self.close_connection = True  # the body may be half read
+                return self.send_json({"error": f"{e}"}, 400)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
             self.send_json(self.route(urlparse(self.path).path, body))
@@ -1207,6 +1226,10 @@ class H(BaseHTTPRequestHandler):
             import ownerdesk
 
             return ownerdesk.handle(path, b)
+        if path.startswith("/api/social/"):  # Buffer accounts and channel ticks (socialweb.py); a key goes in and never comes back
+            import socialweb
+
+            return socialweb.handle(path, b)
         if path == "/api/job/stop":
             return stop_job(str(b.get("id", "")))
         if path == "/api/job":

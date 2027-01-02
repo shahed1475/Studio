@@ -40,14 +40,31 @@ def catalogue(out: Path | None = None) -> list[dict]:
         except (OSError, ValueError):
             continue
         # a record without a format is a Short: the default the uploader and Autopilot use
-        rows.append({"slug": m.parent.name, "format": d.get("format", "short"), "subject": subject(d), "title": d.get("title", ""), "source_doc": d.get("source_doc"),
+        rows.append({"slug": m.parent.name, "video_id": d.get("video_id"), "public": False, "format": d.get("format", "short"), "subject": subject(d), "title": d.get("title", ""), "source_doc": d.get("source_doc"),
                      "live": bool(d.get("video_id")), "scheduled": bool(d.get("publish_at")), "hold": bool(d.get("hold")),
                      "at": str(d.get("uploaded_at") or d.get("publish_at") or "")})
+    return _with_channel(rows, (out or config.OUT).parent / "data" / "channel_videos.json")
+
+
+def _with_channel(rows: list[dict], path: Path) -> list[dict]:
+    """Add what is public on the channel (channelsync.save_snapshot): a held or missing record must not let a public story be made again."""
+    try:
+        videos = [v for v in json.loads(path.read_text())["videos"] if v.get("public")]
+    except (OSError, ValueError, KeyError, TypeError):
+        return rows
+    mine = {r["video_id"]: r for r in rows if r.get("video_id")}
+    for v in videos:
+        if v["id"] in mine:
+            mine[v["id"]]["public"] = True
+        else:
+            rows.append({"slug": "youtube:" + v["id"], "video_id": v["id"], "public": True, "format": v.get("format", "doc"), "subject": tokens(v.get("title", "")),
+                         "title": v.get("title", ""), "source_doc": None, "live": True, "scheduled": False, "hold": False, "at": v.get("publishedAt", "")})
     return rows
 
 
 def takes_its_story(row: dict) -> bool:
-    return not row["hold"]  # a video set aside, or pulled back to private, will not go public by itself: parked, a style demo or a duplicate already dealt with
+    # a video set aside, or pulled back to private, will not go public by itself: parked, a style demo or a duplicate already dealt with. A public one counts.
+    return bool(row.get("public")) or not row["hold"]
 
 
 def conflict(subj: frozenset, fmt: str, rows: list[dict], slug: str | None = None, clip_of: str | None = None) -> dict | None:

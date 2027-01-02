@@ -1,0 +1,12 @@
+{
+  "_doc": "Who the videos are for. Read by audience.py: the words the writer is given, the country each YouTube search asks for, and the clock the posting times are set on. Change it here, nowhere else.",
+  "who": "English-speaking viewers in the United States, the United Kingdom and Europe",
+  "writing": "Use plain international English that a viewer in Ohio, Leeds or Berlin follows at once. No slang, sport or school terms that only one country knows. Give a measure in metric and in US units when it matters. Say which country a place, law or holiday belongs to.",
+  "main": "US",
+  "search_regions": ["US", "GB", "IE", "DE", "NL"],
+  "trend_regions": ["US", "GB", "IE", "DE", "FR", "ES", "IT", "NL"],
+  "clocks": [{"name": "US", "zone": "America/New_York"}, {"name": "UK", "zone": "Europe/London"}, {"name": "Europe", "zone": "Europe/Berlin"}],
+  "_times": "All posting times are on the first clock. Long videos come out in the US morning or at noon, which is afternoon or early evening in the UK and Europe. Shorts come out at midday in the US, early evening in Europe. Sources, read 2 Jan 2027: buffer.com/resources/best-time-to-post-on-youtube (1.8 million videos: long videos Sunday 10:00, Friday 12:00 and Tuesday; Shorts Friday 16:00 and evenings). A starting point only: the channel's own numbers decide later.",
+  "slots": [{"day": "sun", "time": "10:00"}, {"day": "tue", "time": "10:00"}, {"day": "fri", "time": "12:00"}],
+  "short_slots": [{"day": "mon", "time": "12:30"}, {"day": "tue", "time": "12:30"}, {"day": "wed", "time": "12:30"}, {"day": "thu", "time": "12:30"}, {"day": "fri", "time": "16:00"}, {"day": "sat", "time": "13:00"}, {"day": "sun", "time": "13:00"}]
+}

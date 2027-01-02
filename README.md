@@ -15,7 +15,7 @@ One file per channel in `config/channels/`: what it makes, the licences it may u
 |---|---|
 | `documentary` | Autopilot, or `run.py doc TOPIC` / `run.py make TOPIC` |
 | `viral_shorts` | `run.py make TOPIC --channel viral_shorts` (real licensed footage) |
-| `movie` | `run.py film search WORDS`, `film make ID`, `film export NAME` (public-domain films only, with proof) |
+| `movie` | `run.py film search WORDS`, `film make ID`, `film explain ID [--long]` (a Short or a four-minute video about the film, with our own commentary), `film export NAME` (public-domain films only, with proof) |
 | `movie_explainer` | profile ready; its maker comes next |
 
 Platform limits live in `config/platforms.json`; edit them when a platform changes its rules.

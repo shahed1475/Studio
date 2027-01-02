@@ -36,7 +36,7 @@
   python run.py google-trends    today's trending searches in the US, UK and Europe -> data/trends/google/
   python run.py space [--clean] [--days N]   what each folder takes; --clean removes set-aside videos, cache and old hand-off packages
   python run.py fetch TASK       the download agent: e.g. fetch "8 clips of northern lights" -> licensed files and credits in library/
-  python run.py film search WORDS | film make ID | film export NAME   public-domain films for the movie channel (films/)
+  python run.py film search WORDS | film make ID | film explain ID [--long] | film export NAME   public-domain films for the movie channel (films/)
   python run.py profiles       the channels (config/channels/) and the platforms each posts to
   python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<channel>/<time>_<name>/)
   python run.py list             show videos and their status
@@ -45,6 +45,7 @@ Agents and checks:
   python run.py agents           every agent's health, playbook and last behaviour check
   python run.py agent-review     daily: behaviour checks (agenteval), trace triage, lessons prune
   python run.py doctor           every 6 h: stale or failing agents, safe fixes only, post-mortems
+  python run.py social           queue approved Shorts to the ticked TikTok and Instagram channels ("social status" shows the calendar)
   python run.py guardian         hourly: hold, repair and reissue videos that are not public (never makes one public)
   python run.py unstick          move stuck drafts up the escalation ladder
   python run.py agent [force]    the growth agent's daily research
@@ -1222,6 +1223,10 @@ def main() -> None:
         import seo
 
         seo.make(config.OUT / a[1])
+    elif a[0] == "social":
+        import socialqueue
+
+        print(json.dumps(socialqueue.calendar() if a[1:] == ["status"] else socialqueue.tick()))
     elif a[0] == "guardian":
         import guardian
 
@@ -1382,10 +1387,17 @@ def main() -> None:
                 raise SystemExit(f"Not used: {e}") from None
             except FileExistsError as e:
                 raise SystemExit(str(e)) from None
+        elif a[1] == "explain":  # a Short, or --long: a widescreen video, that explains the film with its own pictures (filmexplain.py)
+            import filmexplain
+
+            try:
+                print(f"Draft ready, waiting for you: {filmexplain.explain(a[2], 'long' if '--long' in a else 'short', '--replace' in a)}")
+            except (pdfilms.NotFree, filmexplain.NoFacts, ValueError, FileExistsError) as e:
+                raise SystemExit(f"Not made: {e}") from None
         elif a[1] == "export":
             print(f"Ready to post: {pdfilms.approve_and_export(a[2])}")
         else:
-            raise SystemExit("film search WORDS | film make IDENTIFIER | film export FOLDER")
+            raise SystemExit("film search WORDS | film make IDENTIFIER | film explain IDENTIFIER [--long] | film export FOLDER")
     elif a[0] == "profiles":  # the channels this studio makes videos for (config/channels/*.json) and where each one posts
         import channelconfig
 
@@ -1515,6 +1527,8 @@ def main() -> None:
             print(f"YouTube login expired or refused ({type(e).__name__}): re-run the login. Nothing was changed.")
             raise SystemExit(2)
         plan = channelsync.plan_adoptions(channelsync.local_records(config.OUT), vids)
+        if "--apply" in a:
+            print(f"Kept a list of the channel's {channelsync.save_snapshot(config.OUT.parent / 'data' / 'channel_videos.json', vids)} videos for the duplicate check.")
         print(f"Channel: {len(vids)} videos. Local folders already holding an id: {plan['already']}.")
         for r in plan["adopt"]:
             print(f"  ON YOUTUBE, record missing: {r['slug']} -> {r['video_id']} (matched by {r['by']}, scheduled {r['publishAt']})")

@@ -1520,7 +1520,7 @@ def test_the_unread_pictures_case_catches_a_failed_reading_stored_as_a_pass(monk
         m.setattr(autopilot, "read_pictures", old)
         assert not case()[0]
     with monkeypatch.context() as m:
-        m.setattr(autopilot, "visually_ok", lambda slug: False)  # mutation: a reading that cannot run blocks the video
+        m.setattr(autopilot, "visually_ok", lambda slug: True)  # mutation: an unread video is approved
         assert not case()[0]
 
 
@@ -1560,4 +1560,83 @@ def test_the_kaggle_worker_case_catches_an_unverified_twin_a_shared_job_id_and_a
     real_verify = kaggleworker.verify
     with monkeypatch.context() as m:  # mutation: the manifest is not checked
         m.setattr(kaggleworker, "verify", lambda dest, job: {**real_verify(dest, job), "ok": True})
+        assert not case()[0]
+
+
+def test_the_full_check_cases_catch_the_behaviour_before_25_dec_2026(monkeypatch):
+    """Cases and mutation checks for the five fixes of the full check of 25 Dec 2026."""
+    import autopilot
+    import doctor
+    import duplicates
+    import footage
+    import policyclass
+
+    cases = [agenteval.case_a_video_approved_without_a_picture_reading_gets_no_slot_until_it_is_read,
+             agenteval.case_a_picture_judge_that_cannot_answer_lets_no_unjudged_picture_into_a_film,
+             agenteval.case_the_doctor_reports_a_key_the_owners_model_provider_refuses, agenteval.case_a_story_that_is_public_on_the_channel_is_never_made_again,
+             agenteval.case_a_reworded_policy_sentence_does_not_stop_uploads_and_a_changed_one_still_does]
+    for case in cases:
+        ok, detail = case()
+        assert ok, detail
+
+    import fixer
+    import scriptgen
+    import videoinspect
+
+    notes = agenteval.case_a_script_that_reads_its_research_notes_aloud_is_refused
+    copy = agenteval.case_the_repair_copies_a_film_before_it_renders_over_it
+    assert notes()[0] and copy()[0], (notes(), copy())
+    for broken in (lambda text: False, lambda text: "source" in text):
+        with monkeypatch.context() as m:
+            m.setattr(scriptgen, "research_note", broken)
+            assert not notes()[0]
+    with monkeypatch.context() as m:
+        m.setattr(fixer, "keep_copy", lambda folder, record, now: None)
+        assert not copy()[0]
+
+    mark = agenteval.case_the_studios_own_corner_mark_is_not_read_as_a_wrong_picture
+    assert mark()[0]
+    for broken in (lambda issues, folder: issues, lambda issues, folder: []):
+        with monkeypatch.context() as m:
+            m.setattr(videoinspect, "not_our_mark", broken)
+            assert not mark()[0]
+    with monkeypatch.context() as m:
+        m.setattr(autopilot, "pictures_passed", lambda meta: (meta.get("visual_check") or {}).get("ran") is True)
+        assert not cases[0]()[0]
+
+    old_plan = autopilot.plan_actions
+    keep_all = lambda topic, ask: (lambda titles: list(titles))
+    mutations = [
+        (cases[0], autopilot, "plan_actions", lambda s, cfg, now, skip=(): old_plan({**s, "videos": [{**v, "pictures_unchecked": False} for v in s["videos"]]}, cfg, now, skip)),
+        (cases[1], footage, "cached_judge", keep_all),
+        (cases[2], doctor, "provider_refuses_key", lambda url, key, get=None: False),
+        (cases[3], duplicates, "_with_channel", lambda rows, path: rows),
+        (cases[4], policyclass, "_rewording", lambda sentence, removed: False),
+        (cases[4], policyclass, "_rewording", lambda sentence, removed: True),
+    ]
+    for case, module, name, broken in mutations:
+        with monkeypatch.context() as m:
+            m.setattr(module, name, broken)
+            assert not case()[0], name
+
+
+def test_social_manager_case_and_its_mutations(monkeypatch):
+    import agenteval
+    import socialaccounts
+    import socialqueue
+
+    case = agenteval.case_a_social_post_goes_only_to_a_ticked_channel_once_and_an_unclear_one_is_never_resent
+    assert case()[0]
+    every = lambda: [(a, c) for a in socialaccounts.load()["accounts"] for c in a["channels"]]
+    for name, broken in (("_channels", every), ("gates", lambda slug, meta: [])):
+        with monkeypatch.context() as m:
+            m.setattr(socialqueue, name, broken)
+            assert not case()[0], name
+    with monkeypatch.context() as m:  # mutation: Cancel does nothing, so the owner's cancelled post goes out
+        import socialown
+
+        m.setattr(socialown, "cancel", lambda item_id: None)
+        assert not case()[0]
+    with monkeypatch.context() as m:  # mutation: an unclear post is forgotten, so it would be sent again
+        m.setattr(socialqueue, "_look", lambda q, *a: [q.pop(k) for k in [k for k, v in q.items() if v["state"] == "unknown"]])
         assert not case()[0]

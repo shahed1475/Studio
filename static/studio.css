@@ -524,7 +524,7 @@ svg.chart .ln{stroke:var(--accent)}svg.chart .end{fill:var(--accent)}
   .livestrip .mini{margin-left:0;margin-top:6px}
 }
 
-/* =====================================================================================================================================================
+/* ==============================================================================================================================================
    v6 (2 Jan 2027, the owner: "make the studio so minimal"). Five places, one row of tabs, flat surfaces. The navy palette of v5 stays. A surface is told from
    the page by its fill and one line, not by a shadow or a light. Only the next step on Home is large; everything else is quiet.
    ===================================================================================================================================================== */
@@ -590,3 +590,12 @@ aside,:root[data-theme="dark"] aside{background:transparent;border-right:0;-webk
   #tabbar button.on::after{top:-5px;width:28px;height:2px;border-radius:0;box-shadow:none}
   main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 }
+=======
+/* Social calendar: a seven-column month or week; on a narrow screen the list under it is enough */
+.socgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:hidden}
+.sochead{padding:6px 8px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line)}
+.socday{min-height:76px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;font-size:12px}
+.socday.today b{text-decoration:underline}
+.socday.other{opacity:.45}
+.socchip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);border-radius:6px;padding:1px 4px}
+@media (max-width:700px){.socgrid{display:none}}
