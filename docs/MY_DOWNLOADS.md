@@ -6,7 +6,7 @@ For the owner. Plan and reasons: `docs/superpowers/plans/2026-10-31-my-downloads
 You say or type what you need ("my last 5 videos", "all my Shorts", "3 videos about Cambyses", or paste a link). It shows the list first. You press **Download**, and the videos are saved in `Desktop/My YouTube Downloads/<channel>/<title> [<id>].mp4`. A video already in the folder is skipped.
 
 ## Use it
-1. Dashboard, **Downloads** in the menu, then **Open the downloader** (or open `http://127.0.0.1:8923` on this computer).
+1. Dashboard, **Make > Downloads**, at the bottom of the page, then **Open the downloader** (or open `http://127.0.0.1:8923` on this computer).
 2. Type, or press the microphone and speak. After you speak it finds the videos by itself.
 3. Look at the list, untick anything you do not want, press **Download N videos**.
 4. **Stop** pauses. **Continue** carries on. After a power cut the page offers **Continue** and a half-finished video resumes where it stopped.

@@ -144,7 +144,18 @@ def provider_answers(url: str, get=None) -> bool:
         return False
 
 
-def needs(dashboard: int | None, now: dt.datetime, reach=None) -> list[dict]:
+def provider_refuses_key(url: str, key: str, get=None) -> bool:
+    """True when the provider answers 401 or 403 to the saved key. One GET of its model list, 3 s; the key goes only to the saved address and is never logged."""
+    import requests
+
+    try:
+        r = (get or requests.get)(url.rstrip("/") + "/models", timeout=3, allow_redirects=False, headers={"Authorization": f"Bearer {key}"})
+    except requests.RequestException:
+        return False
+    return getattr(r, "status_code", 0) in (401, 403)
+
+
+def needs(dashboard: int | None, now: dt.datetime, reach=None, refuses=None) -> list[dict]:
     """Setup the agents cannot do for themselves: what is missing, why it matters, the exact lines to run."""
     import backup
     import llm
@@ -168,6 +179,10 @@ def needs(dashboard: int | None, now: dt.datetime, reach=None) -> list[dict]:
                     "used; OpenRouter's free models stand in meanwhile. The app does not start by itself after a power cut",
                     "commands": ["Open the FreeLLMAPI app on the PC (21 Nov 2026: ~/Downloads/FreeLLMAPI-0.16.31.AppImage)",
                                  f"curl -s -o /dev/null -w '%{{http_code}}\\n' {own['url']}/models   # any number means it is running"]})
+    elif own and own.get("key") and (refuses or provider_refuses_key)(own["url"], own["key"]):
+        out.append({"need": "own model provider key refused", "why": "the owner's model provider refuses the saved key (HTTP 401), so every one of its writers and "
+                    "judges fails; a fact-check needs two judges that answer",
+                    "commands": ["Copy the current key from the provider app and save it in Settings, card Extra model provider (never paste it in chat)"]})
     if titletest.mode() == "apply" and not titletest.can_write():
         out.append({"need": "youtube edit permission", "why": "the title test is in apply mode but the YouTube login cannot edit videos",
                     "commands": ["Open Settings, reconnect YouTube and allow managing your videos"]})
@@ -274,7 +289,7 @@ def can_spend() -> bool:
     import llm
 
     try:
-        return bool(llm.api_key()) and llm.spent_today() < llm.load_config()["daily_budget_usd"] - 0.3
+        return bool(llm.api_key()) and llm.budget_open(0.3)
     except Exception:
         return False
 

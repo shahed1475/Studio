@@ -74,7 +74,10 @@ class Finder:
         direct = [c for c in cands if self._names_subject(c, anchors)]
         if self.judge and cands:  # a title that names the subject is judged too (23 Nov 2026: "Mary Celeste - Thoroughbred", a racehorse, "Victoria Dei Gratia", a statue,
             label = lambda c: f"{c['title']} | {c['source']}"  # and a bar party "Mary Celeste crew" named the film's anchors and were shown in a film about a ship)
-            kept = set(self.judge(list(dict.fromkeys(label(c) for c in cands))))  # a judge that cannot answer keeps every title (footage.cached_judge): as before
+            kept = set(self.judge(list(dict.fromkeys(label(c) for c in cands))))
+            if getattr(self.judge, "failed", False):  # 25 Dec 2026: unjudged pictures are not used, the scene is drawn instead
+                kept = set(self.judge.approved)
+                self.problems.append("picture judge could not answer: only pictures approved earlier are used")
             direct = [c for c in cands if label(c) in kept]  # every item of a kept title, not only the last one (two copies may differ in licence)
         direct.sort(key=lambda c: (licences.PREFERENCE.get(licences.kind(c["licence"]), 9), c["_rank"]))
         out: list[tuple[Path, str]] = []

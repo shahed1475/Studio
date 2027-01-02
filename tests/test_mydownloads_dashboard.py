@@ -50,10 +50,8 @@ def app(tmp_path, monkeypatch):
 
 def test_downloads_is_a_tool_in_the_menu_and_opens_its_page(app):
     b, url = app
-    b.open(url + "/#home")
-    names = b.js("[...document.querySelectorAll('#nav3 button .t')].map(x => x.textContent)")
-    assert "Downloads" in names and names.index("Downloads") > names.index("Footage")
-    b.click("[...document.querySelectorAll('#nav3 button')].find(x => x.textContent.includes('Downloads'))")
+    b.open(url + "/#create")
+    b.click("[...document.querySelectorAll('#subnav button')].find(x => x.textContent.includes('Downloads'))")
     b.until("document.querySelector('#main h1')?.textContent === 'Downloads'")
     assert b.js("location.hash") == "#downloads"
     assert json.loads(b.errors()) == []
@@ -62,7 +60,7 @@ def test_downloads_is_a_tool_in_the_menu_and_opens_its_page(app):
 def test_the_button_opens_the_downloader_on_this_computer_in_a_new_tab(app):
     b, url = app
     b.open(url + "/#downloads", wait_for=b.READY + " && document.querySelector('#main h1')?.textContent === 'Downloads'")
-    a = b.js("(() => { const a = document.querySelector('#main a.btn'); return [a.getAttribute('href'), a.target, a.rel, a.textContent.trim()] })()")
+    a = b.js("(() => { const a = document.querySelector('#main a.btn[target]'); return [a.getAttribute('href'), a.target, a.rel, a.textContent.trim()] })()")
     assert a[0] == mydownloads.ADDRESS + "/" and a[1] == "_blank" and "noopener" in a[2] and a[3] == "Open the downloader"
     text = b.js("document.getElementById('main').textContent")
     assert "your own videos" in text and "systemctl --user start studio-mydownloads" in text and "phone" in text
@@ -70,11 +68,11 @@ def test_the_button_opens_the_downloader_on_this_computer_in_a_new_tab(app):
 
 def test_a_user_studio_never_gets_the_tool(app):
     b, url = app
-    b.open(url + "/#home")
-    assert "Downloads" in b.js("document.getElementById('nav3').textContent")
+    b.open(url + "/#create")
+    assert "Downloads" in b.js("document.getElementById('subnav').textContent")
     b.js("S.tenant = true; chrome();")
-    assert "Downloads" not in b.js("document.getElementById('nav3').textContent")
-    assert "Downloads" not in b.js("document.getElementById('sheetcard').textContent")
+    assert "Downloads" not in b.js("document.getElementById('subnav').textContent")
+    assert b.js("Object.values(TABS).flat().map(x => x[0]).filter(x => ['downloads','reports','posting','tools'].includes(x))") == []
 
 
 def test_the_page_fits_a_phone_screen(app):

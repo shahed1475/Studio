@@ -263,25 +263,28 @@ def part_groups(secs: list[float], size: float | None = None) -> list[list[int]]
     return groups
 
 
-def music_mix(voice: str, music: str, norm: str, mode: str | None = None) -> str:
+def music_mix(voice: str, music: str, norm: str, mode: str | None = None, secs: float | None = None) -> str:
     """The filter graph that lays the music bed (input label `music`) under the narration (`voice`) and ends in [a].
     flat: the bed at a fixed 7 percent (about 23 dB under the voice), the studio's mix until 31 Dec 2026.
     duck: a film mix (owner's order of 29 Dec 2026, Hollywood-style editing): the bed sits louder (16 percent) and a sidechain compressor keyed by the
-    voice pulls it down while someone speaks and lets it back up in the pauses; the loudness pass after it keeps the target."""
+    voice pulls it down while someone speaks and lets it back up in the pauses; the loudness pass after it keeps the target.
+    secs: the length of the narration. The voice and its key are padded with silence and the mix is cut at that length: on ffmpeg 8 the last seconds of the
+    ducked music went missing in about half of the runs when the voice itself ended the mix (2 Jan 2027, 34 of 60 runs; 0 of 60 this way)."""
     mode = mode or __import__("editprofile").load().get("music_mix", "flat")
     tail = f",{norm}" if norm else ""
     if mode == "duck":
-        return (f"[{music}]volume=0.16[mbed];[{voice}]asplit=2[vmain][vkey];[mbed][vkey]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400:detection=peak:knee=1[mduck];"
-                f"[vmain][mduck]amix=inputs=2:duration=first:normalize=0{tail}[a]")
+        pad, cut = ("apad,", f",atrim=duration={secs:.3f}") if secs else ("", "")
+        return (f"[{music}]volume=0.16[mbed];[{voice}]{pad}asplit=2[vmain][vkey];[mbed][vkey]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400[mduck];"
+                f"[vmain][mduck]amix=inputs=2:duration={'longest' if secs else 'first'}:normalize=0{cut}{tail}[a]")
     return f"[{music}]volume=0.07[m];[{voice}][m]amix=inputs=2:duration=first:normalize=0{tail}[a]"
 
 
-def _audio_filter(music, loudness) -> tuple[list[str], list[str]]:
+def _audio_filter(music, loudness, secs=None) -> tuple[list[str], list[str]]:
     """(extra inputs, arguments) for the film's sound from input 0, the narration: the music bed under it and the loudness target, as the single pass does."""
     norm = f"loudnorm=I={loudness:g}:TP=-1.5:LRA=11" if loudness is not None else ""
     if music:
         return (["-stream_loop", "-1", "-i", str(Path(music).resolve())],
-                ["-filter_complex", music_mix("0:a", "1:a", norm), "-map", "[a]"])
+                ["-filter_complex", music_mix("0:a", "1:a", norm, secs=secs), "-map", "[a]"])
     return [], (["-af", norm] if norm else [])
 
 
@@ -333,9 +336,9 @@ def _assemble_in_parts(segs, keys, narration, ass, work, out, music, loudness, g
     if not checkpoint.still_valid(sound, man.get("sound"), sound_key):
         tmp = work / "sound.part.m4a"
         tmp.unlink(missing_ok=True)
-        extra, args = _audio_filter(music, loudness)
-        _ff("-i", Path(narration).name, *extra, *args, "-vn", *AUDIO, tmp.name, cwd=work)
         want = checkpoint.media_seconds(voice)
+        extra, args = _audio_filter(music, loudness, want)
+        _ff("-i", Path(narration).name, *extra, *args, "-vn", *AUDIO, tmp.name, cwd=work)
         bad = checkpoint.check_media(tmp, seconds=want or None, need=("audio",), tol=1.0)
         if bad:
             raise RuntimeError(f"the film's sound came out wrong ({bad}); the video parts are kept")
@@ -350,6 +353,7 @@ def _assemble_in_parts(segs, keys, narration, ass, work, out, music, loudness, g
 
 def _assemble(segs, durations, narration, ass, work, out, music, loudness, grain, fade, n) -> None:
     norm = f"loudnorm=I={loudness:g}:TP=-1.5:LRA=11" if loudness is not None else ""
+    spoken = checkpoint.media_seconds(Path(work) / narration) if music else None  # where the music bed ends (an absolute narration path stays itself)
     venc = [*_venc("18", "medium"), *AUDIO, "-shortest", "-movflags", "+faststart", str(out)]
     if fade:  # dissolve chain: scene k+1 starts fading in exactly where its narration line starts
         a = n  # index of the narration input
@@ -363,7 +367,7 @@ def _assemble(segs, durations, narration, ass, work, out, music, loudness, grain
         graph.append(f"{prev}{','.join(post) if post else 'null'}[v]")
         if music:
             args += ["-stream_loop", "-1", "-i", str(Path(music).resolve())]
-            graph.append(music_mix(f"{a}:a", f"{a + 1}:a", norm))
+            graph.append(music_mix(f"{a}:a", f"{a + 1}:a", norm, secs=spoken))
             amap = ["-map", "[a]"]
         elif norm:
             graph.append(f"[{a}:a]{norm}[a]")
@@ -377,7 +381,7 @@ def _assemble(segs, durations, narration, ass, work, out, music, loudness, grain
     args = ["-i", "video.mp4", "-i", narration.name]
     if music:
         args += ["-stream_loop", "-1", "-i", str(Path(music).resolve()),
-                 "-filter_complex", music_mix("1:a", "2:a", norm),
+                 "-filter_complex", music_mix("1:a", "2:a", norm, secs=spoken),
                  "-map", "0:v", "-map", "[a]"]
     elif norm:
         args += ["-af", norm]

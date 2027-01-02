@@ -4,6 +4,7 @@ import json
 import re
 
 import agentlog
+import audience
 import channelwatch
 import config
 import scriptgen
@@ -52,7 +53,7 @@ def search(yt, seeds: list[str], exclude: set[str]) -> list[dict]:
     for n, q in enumerate(seeds[:MAX_SEARCHES]):
         # lifetime views favour big old channels, so every second search asks for the most relevant ones instead
         res = yt.search().list(q=q, part="id", type="channel", maxResults=25, order="viewCount" if n % 2 == 0 else "relevance",
-                               regionCode="US", relevanceLanguage="en").execute()
+                               regionCode=audience.region(), relevanceLanguage="en").execute()
         for i in res.get("items", []):
             cid = i["id"]["channelId"]
             if cid not in exclude and cid not in ids:

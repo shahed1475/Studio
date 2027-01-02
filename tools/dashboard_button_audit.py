@@ -31,11 +31,11 @@ OUT = Path(sys.argv[2]).resolve()
 PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8931
 BASE = f"http://127.0.0.1:{PORT}"
 SHOTS = OUT / "shots"
-PY = str(HERE / ".venv" / "bin" / "python")
+PY = str(HERE / ".venv" / "bin" / "python") if (HERE / ".venv").exists() else sys.executable
 DEAD = "http://127.0.0.1:9"  # nothing listens here: every outside request of the copied dashboard fails at once
 POLLS = ("/api/state", "/api/now", "/api/notifications", "/api/risk")  # background polling, not caused by a click
-SECTIONS = ["home", "live", "videos", "autopilot", "desk", "create", "growth", "activity", "youtube", "footage", "channels", "downloads", "reports", "settings"]
-SUBTABS = {"autopilot": [f"apSubSet('{k}')" for k in ("overview", "schedule", "rules", "research")],
+SECTIONS = ["home", "live", "videos", "autopilot", "desk", "create", "growth", "activity", "youtube", "footage", "channels", "downloads", "reports", "tools", "posting", "health", "settings"]
+SUBTABS = {"autopilot": [f"apSubSet('{k}')" for k in ("overview", "schedule", "channels", "rules", "research")],
            "growth": [f"gSubSet('{k}')" for k in ("overview", "videos", "ideas", "research", "controls")]}
 PAGES = ["/now", "/competitor", "/notifications", "/monitor", "/footage", "/channels", "/mail"]
 SAME_KIND_MAX = 3  # buttons that only differ by the video they act on: the first three of a kind are clicked
@@ -140,6 +140,7 @@ class Audit:
             if where.get("sub"):
                 self.settle(5)  # the page loads its own data first (Growth draws its sections only then)
                 self.b.js(where["sub"])
+            self.b.js("document.querySelectorAll('.fold').forEach(d=>d.open=true)")  # the closed Settings cards hold controls too
         self.settle(6)
 
     def controls(self, where: dict) -> list[dict]:
@@ -223,14 +224,14 @@ class Audit:
             self.rows.append({"where": where["label"], "control": f"({skipped} more of a kind already clicked)", "result": "skipped (same handler, another item)"})
 
     def nav_and_chrome(self):
-        """The side menu, the tools, settings, the bell and the day and night switch."""
+        """The side menu, settings, the bell and the day and night switch."""
         self.home()
-        items = self.b.js("[...document.querySelectorAll('#navlist button,#nav3 button,#nav2 button')].map(b=>b.textContent.trim())")
+        items = self.b.js("[...document.querySelectorAll('#navlist button,#nav2 button')].map(b=>b.textContent.trim())")
         for t in items:
             if t == "Sign out":
                 continue
             self.home()
-            self.b.click(f"[...document.querySelectorAll('#navlist button,#nav3 button,#nav2 button')].find(b=>b.textContent.trim()==={json.dumps(t)})")
+            self.b.click(f"[...document.querySelectorAll('#navlist button,#nav2 button')].find(b=>b.textContent.trim()==={json.dumps(t)})")
             try:
                 self.b.until(Browser.READY, 20)
                 self.settle(6)
@@ -277,14 +278,13 @@ class Audit:
                     bad.append(k)
             over[str(w)] = bad
             self.b.shot(str(SHOTS / f"phone-{w}-reports.png"))
-            # the phone's More sheet
-            try:
-                self.b.click("[...document.querySelectorAll('#tabbar button')].find(b=>b.textContent.includes('More'))")
-                time.sleep(0.6)
-                self.rows.append({"where": f"phone {w}px", "control": "More (menu sheet)", "result": "works" if self.b.js("(document.getElementById('sheetcard').innerText||'').length > 40") else "no visible effect"})
-                self.b.key("Escape", vk=27)
+            try:  # the phone's tab bar
+                for t in ("Make", "Settings"):
+                    self.b.click(f"[...document.querySelectorAll('#tabbar button')].find(b=>b.textContent.includes('{t}'))")
+                    self.b.until(Browser.READY, 20)
+                self.rows.append({"where": f"phone {w}px", "control": "tab bar", "result": "works" if self.b.js("location.hash") == "#settings" else "no visible effect"})
             except Exception as e:
-                self.rows.append({"where": f"phone {w}px", "control": "More (menu sheet)", "result": f"ERROR: {type(e).__name__}: {e}"})
+                self.rows.append({"where": f"phone {w}px", "control": "tab bar", "result": f"ERROR: {type(e).__name__}: {e}"})
         self.b.size(1440, 900)
         return over
 

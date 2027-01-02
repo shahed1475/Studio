@@ -72,7 +72,7 @@ def test_a_new_script_comes_out_with_subscribe(monkeypatch):
     body.append({"text": "Follow for the next story.", "visual": "v"})
     monkeypatch.setattr(scriptgen, "_script_chat", lambda prompt: {"title": "T", "description": "d", "tags": [], "anchors": [], "lines": body})
     out = scriptgen.script("A topic")
-    assert out["lines"][-1]["text"] == "Subscribe for the next story."
+    assert "subscribe" in out["lines"][-1]["text"].lower() and "follow" not in out["lines"][-1]["text"].lower()  # and never the bare invitation (clipper.own_ending, 2 Jan 2027)
 
 
 def test_every_render_path_voices_the_corrected_line(tmp_path, monkeypatch):

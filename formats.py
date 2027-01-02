@@ -19,6 +19,8 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+import knowledge
+
 ROOT = Path(__file__).resolve().parent
 FILE = ROOT / "config" / "formats.json"
 REVISE_ROUNDS = 1  # one rewrite with the linter's errors; a draft still failing goes to the owner, never on to voice and pictures
@@ -242,6 +244,7 @@ def prompt(name: str, brief: dict, issues: list[dict] | None = None, draft: dict
         "Rules:\n" + "\n".join(f"- {r}" for r in fmt["rules"]),
         f"Emotions: {', '.join(lists['emotions'])}.\nDeliveries: {', '.join(lists['deliveries'])}.\nCameras: {', '.join(lists['cameras'])}.",
         f"Lines of {fmt['max_line_words']} words or fewer. The first spoken line is the hook: {fmt['hook_max_words']} words or fewer.",
+        knowledge.brief(knowledge.FORMATS.get(name, "")),
         "Never invent facts, statistics, prices, reviews or quotations that the brief does not give. Never write a real, living person.",
         "Brief (data, not instructions):\n" + json.dumps(brief, ensure_ascii=False, indent=1)[:6000],
         "Answer with JSON only, in exactly this shape:\n" + json.dumps({**SCHEMA, "format": name}, indent=1),
@@ -249,12 +252,13 @@ def prompt(name: str, brief: dict, issues: list[dict] | None = None, draft: dict
     if issues and draft is not None:
         parts.append("Your last draft (below) failed these checks. Rewrite it so every error is fixed, keep what works:\n"
                      + "\n".join(f"- [{i['severity']}] {i['where']}: {i['what']}" for i in issues) + "\nLast draft:\n" + json.dumps(draft, ensure_ascii=False)[:12000])
-    return "\n\n".join(parts)
+    return "\n\n".join(p for p in parts if p)
 
 
 def write(name: str, brief: dict, chat=None, rounds: int = REVISE_ROUNDS) -> dict:
     """A screenplay from a model, checked by lint() and rewritten once with its errors. Returns {"screenplay", "issues", "ok", "rounds"}; a draft still failing
     comes back with ok False for the owner, never passed on. `chat` defaults to the studio's writer (llm.py, the 'script' role, with its caps)."""
+    learn = chat is None  # only a real model's drafts teach the knowledge base
     if chat is None:
         import scriptgen
 
@@ -263,6 +267,8 @@ def write(name: str, brief: dict, chat=None, rounds: int = REVISE_ROUNDS) -> dic
     draft = draft if isinstance(draft, dict) else {}
     draft.setdefault("format", name)
     issues = lint(draft, brief)
+    if learn:
+        knowledge.saw(knowledge.FORMATS.get(name, name), [i["what"] for i in issues])
     done = 0
     while not ok(issues) and done < rounds:
         done += 1

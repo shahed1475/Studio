@@ -1,9 +1,9 @@
 # Studio: a video studio for several channels and platforms
 
-Studio researches, writes, voices, illustrates, renders and reviews videos, then hands each finished video to your own publishing platform. It never posts anything itself.
+Studio researches, writes, voices, illustrates, renders and reviews videos, then hands each finished video to your own publishing platform. It never posts anything itself. A free scheduler on your own PC can do that part: [docs/POSTING.md](docs/POSTING.md).
 
 - **Script:** OpenRouter models (free ones first), grounded in Wikipedia, with a claim ledger and a separate fact-check model.
-- **Voice:** edge-tts with word-timed captions.
+- **Voice:** edge-tts with word-timed captions. A second free voice (Kokoro) runs on the PC itself and takes over when the online one stops: Settings > Voice, or `python run.py voice setup` once.
 - **Pictures and footage:** public domain, CC0, CC BY, CC BY-SA, NASA and Pixabay only (`licences.py`), each with its credit. AI pictures only where nothing real fits.
 - **Render:** ffmpeg on the CPU, so no GPU is needed.
 - **Hand-off:** `handoff/<channel>/<time>_<slug>/` holds the video, thumbnail, captions and `post.json`. That file has the title, the description with credits, and per platform whether the video fits plus a caption cut to size.
@@ -15,13 +15,13 @@ One file per channel in `config/channels/`: what it makes, the licences it may u
 |---|---|
 | `documentary` | Autopilot, or `run.py doc TOPIC` / `run.py make TOPIC` |
 | `viral_shorts` | `run.py make TOPIC --channel viral_shorts` (real licensed footage) |
-| `movie` | `run.py film search WORDS`, `film make ID`, `film export NAME` (public-domain films only, with proof) |
-| `movie_explainer` | profile ready; its maker comes next |
+| `movie` | `run.py film search WORDS`, `film make ID`, `film explain ID [--long]` (a Short or a four-minute video about the film, with our own commentary), `film export NAME` (public-domain films only, with proof) |
+| `movie_explainer` | films that are free to use: Make > Downloads > Find a film, or `run.py film explain ID` (`docs/FILMS.md`) |
 
 Platform limits live in `config/platforms.json`; edit them when a platform changes its rules.
 
 ## Download agent
-`python run.py fetch "8 clips of northern lights"` (or "12 photos of Roman coins", or "the film The General") reads the task by fixed rules, searches the free libraries through their own search systems, downloads only files whose licence passes `licences.py`, and saves them in `library/<date>-<subject>/` with `manifest.json` (address, licence, credit, hash) and `credits.txt`. It refuses other creators' and streaming services' videos and any address it is given to copy from.
+In the dashboard: **Make > Downloads**. By hand: `python run.py fetch "8 clips of northern lights"` (or "12 photos of Roman coins", or "the film The General") reads the task by fixed rules, searches the free libraries through their own search systems, downloads only files whose licence passes `licences.py`, and saves them in `library/<date>-<subject>/` with `manifest.json` (address, licence, credit, hash) and `credits.txt`. It refuses other creators' and streaming services' videos and any address it is given to copy from.
 
 ## Free up space
 `python run.py space` shows what each studio folder takes. `python run.py space --clean` removes, older than 14 days (`--days N` to change): videos the fixer set aside in `output_old/`, the `cache/` the studio can rebuild, and hand-off packages your scheduler already has. `output/` and your downloads are never touched.

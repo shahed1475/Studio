@@ -27,6 +27,17 @@ def _session_safety_net(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_social_files(tmp_path_factory, monkeypatch):
+    """A test never reads or writes the owner's Buffer accounts, keys or queue."""
+    import socialaccounts
+    import socialqueue
+
+    d = tmp_path_factory.mktemp("social")
+    for module, name, value in ((socialaccounts, "FILE", d / "accounts.json"), (socialaccounts, "SETTINGS", d / "settings.json"), (socialqueue, "FILE", d / "queue.json")):
+        monkeypatch.setattr(module, name, value)
+
+
+@pytest.fixture(autouse=True)
 def _judge_cascade_off_unless_a_test_turns_it_on(tmp_path_factory, monkeypatch):
     """The judge cascade (judges.py) asks real providers. Every test sees it switched off (a copy of config/judges.json with enabled false), so a test that
     fakes only part of llm can never fall through to a real request; tests of the cascade write their own config."""
@@ -38,6 +49,14 @@ def _judge_cascade_off_unless_a_test_turns_it_on(tmp_path_factory, monkeypatch):
     if not f.exists():
         f.write_text('{"enabled": false}')
     monkeypatch.setattr(judges, "CONFIG_FILE", f)
+
+
+@pytest.fixture(autouse=True)
+def _no_channel_switched_on(tmp_path_factory, monkeypatch):
+    """The channels the owner switched on (data/channel_auto.json) never change a test."""
+    import channelauto
+
+    monkeypatch.setattr(channelauto, "_file", lambda: tmp_path_factory.getbasetemp() / "no-channels-on.json")
 
 
 @pytest.fixture(autouse=True)
@@ -65,6 +84,7 @@ def _no_real_provider_model_list(monkeypatch):
     llm._catalog.clear()
     llm._WRITERS.clear()
     llm._served.clear()
+    llm.LAST_REVIEW.clear()  # a review answered in one test must not be read as the next test's judges (2 Jan 2027: three fact-check tests failed by order)
 
 
 @pytest.fixture(autouse=True)

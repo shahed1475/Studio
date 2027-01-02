@@ -168,9 +168,8 @@ OPEN = " && document.querySelector('#rp_doc .md') !== null"
 
 def test_reports_is_a_tool_that_opens_the_master_audit_rendered(page):
     b, url = page
-    b.open(url + "/#home")
-    assert "Reports" in b.js("[...document.querySelectorAll('#nav3 button .t')].map(x => x.textContent)")
-    b.click("[...document.querySelectorAll('#nav3 button')].find(x => x.textContent.includes('Reports'))")
+    b.open(url + "/#settings")
+    b.click("[...document.querySelectorAll('#subnav button')].find(x => x.textContent.includes('Reports'))")
     b.until("document.querySelector('#main h1')?.textContent === 'Reports'" + OPEN)
     assert b.js("location.hash") == "#reports"
     assert b.js("document.getElementById('rp_sel').value") == "AUTOPILOT_MASTER_AUDIT.md"
@@ -204,10 +203,9 @@ def test_a_state_refresh_keeps_the_chosen_report(page):
 
 def test_a_user_studio_never_sees_the_page(page):
     b, url = page
-    b.open(url + "/#home")
+    b.open(url + "/#settings")
     b.js("S.tenant = true; chrome();")
-    assert "Reports" not in b.js("document.getElementById('nav3').textContent")
-    assert "Reports" not in b.js("document.getElementById('sheetcard').textContent")
+    assert "Reports" not in b.js("document.getElementById('subnav').textContent")
 
 
 def test_the_page_fits_a_phone_screen(page):

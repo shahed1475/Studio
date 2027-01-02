@@ -219,11 +219,35 @@ def analyze(frames: list[dict], metadata: dict, transcript: str | None, stats: d
         mime = "image/png" if str(fr["file"]).endswith(".png") else "image/jpeg"
         content += [{"type": "text", "text": f"Frame at {fr['t']:.1f} s ({fr['reason']})"}, {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{data}"}}]
     payload = {"model": model, "messages": [{"role": "user", "content": content}], "max_tokens": 4500, "temperature": 0.2, "usage": {"include": True}}
+    gemini = model.startswith(llm.GEMINI_PREFIX)
+    if gemini:
+        payload["max_tokens"] = 16000  # its reasoning spends part of this before the JSON
     body = post(payload, llm.key_for(model))
-    llm._account(now, "review", model, body)
+    if gemini:  # Google's free tier: counted as a call, never priced as an unknown paid model
+        u = body.get("usage") or {}
+        llm.record(now, "review", model, int(u.get("prompt_tokens", 0)), int(u.get("completion_tokens", 0)), 0.0)
+    else:
+        llm._account(now, "review", model, body)
     if body["choices"][0].get("finish_reason") == "length":
         raise ValueError("the model's reply was cut off at the token limit, so it is not used")
     return llm.parse_json(body["choices"][0]["message"]["content"])
+
+
+def read_frames(frames: list[dict], metadata: dict, transcript: str | None, stats: dict, question: str, now: dt.datetime, post=None) -> tuple[str | None, dict | None, list[str]]:
+    """(model, analysis, errors). The OpenRouter vision model first; when there is none or it fails (429, outage), Google's free Gemini models."""
+    errors: list[str] = []
+    first, why = pick_vision_model(llm.load_config(), model_modalities(now=now))
+    models = [first] if first else []
+    if not first:
+        errors.append(why)
+    if llm.gemini_key():
+        models += llm.gemini_models()
+    for model in models:
+        try:
+            return model, analyze(frames, metadata, transcript, stats, question, model, now, post), errors
+        except Exception as e:
+            errors.append(f"{model}: {type(e).__name__}: {llm.scrub(str(e))[:120]}")
+    return first, None, errors
 
 
 # ---- topic research ----
@@ -318,16 +342,13 @@ def inspect_source(source: str, question: str = "", frames: int = 12, now: dt.da
         (out / "metadata.json").write_text(json.dumps(meta, indent=2))
         (out / "frames.json").write_text(json.dumps(flist, indent=2))
         if flist:
-            model, why = pick_vision_model(llm.load_config(), model_modalities(now=now))
+            model, analysis, problems = read_frames(flist, meta, transcript, stats, question, now, post)
             coverage["vision_model"] = model
-            if not model:
-                fail("vision", RuntimeError(why))
+            if analysis:
+                report["analysis"] = analysis
+                (out / "analysis.json").write_text(json.dumps(analysis, indent=2))
             else:
-                try:
-                    report["analysis"] = analyze(flist, meta, transcript, stats, question, model, now, post)
-                    (out / "analysis.json").write_text(json.dumps(report["analysis"], indent=2))
-                except Exception as e:
-                    fail("vision analysis", e)
+                fail("vision analysis" if model else "vision", RuntimeError("; ".join(problems) or "no vision model"))
         report["stats"] = stats
         n = coverage["frames_inspected"] or len(flist)
         span = f" of a {stats['duration_seconds']:.0f} second video" if stats else ""
@@ -378,6 +399,21 @@ def _words(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9']+", str(text).lower().replace("\u2019", "'")))
 
 
+def not_our_mark(issues: list, folder: Path) -> list:
+    """Drop the reader's report of the studio's own corner mark (brandmark.py) as a watermark: 25 Dec 2026, it was counted as a wrong picture.
+    Only where the record says the mark was put, in the corner it was put; a watermark anywhere else still counts."""
+    try:
+        corner = json.loads((Path(folder) / "meta.json").read_text())["brand_mark_shown"]["corner"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return issues
+
+    def ours(issue: dict) -> bool:
+        text = str(issue.get("issue", "")).lower().replace("-", " ").replace("upper", "top").replace("lower", "bottom")
+        return bool(re.search(r"watermark|logo", text)) and (corner in text or "gloamtale" in text)
+
+    return [i for i in issues if not ours(i)]
+
+
 def real_caption_issues(issues: list, folder: Path) -> list:
     """Drop what a vision model got wrong about captions. Captions are made from the narration text, so a "typo" can only be real when a word on screen is not
     a word of the narration (checked against captions.srt around that second); a finding the model itself calls "probably just a caption split" is not a defect.
@@ -418,7 +454,7 @@ def visual_review(folder: Path, frames: int | None = None, post=None) -> list[di
     a = report.get("analysis")
     if not a:
         return [{"name": "visual_review", "ok": False, "severity": "warn", "detail": "could not run: " + "; ".join(e["error"] for e in report["errors"])[:200]}]
-    issues = [i for i in a.get("picture_issues", []) if isinstance(i, dict)]
+    issues = not_our_mark([i for i in a.get("picture_issues", []) if isinstance(i, dict)], folder)
     wrong = [i for i in issues if i.get("kind") != "mood"]  # a picture with no kind counts as wrong: only a stated "mood" is let through
     mood = [i for i in issues if i.get("kind") == "mood"]
     caption_issues = real_caption_issues(a.get("caption_issues") or [], folder)

@@ -24,7 +24,9 @@ CLOSINGS = ["The full story of {s} is on our channel.", "Want the sources? The w
 # a Short's own closing invites a subscribe (the owner's standing rule of 29 Oct 2026); the variety is in the rest of the line
 GENERIC_CLOSINGS = ["Subscribe for more quiet stories from history.", "If this was new to you, subscribe: there is a lot more like it.",
                     "Subscribe: we tell old stories like {s} every week.", "That is what the records say about {s}. Subscribe for more.",
-                    "Subscribe and stay a while: there are more stories like {s}.", "Subscribe for many more stories like {s}."]
+                    "Subscribe and stay a while: there are more stories like {s}.", "Subscribe for many more stories like {s}.",
+                    "If {s} stays with you tonight, subscribe and hear another.", "Somebody lived through {s}. Subscribe, and we will keep telling it.",
+                    "Tell someone about {s}, then subscribe for another evening like this."]
 CONTRAST = re.compile(r"\b(but|however|yet|until|secret|hidden|never|only|nobody|vanished|disappeared|mystery)\b", re.I)
 
 
@@ -52,8 +54,24 @@ def outro_for(topic: str, recent: list[str], doc: bool = True) -> str:
     return min(options, key=worst)
 
 
-def recent_endings(exclude: str = "") -> list[str]:
-    """Last narration line of the newest Shorts, so a new Short can avoid them."""
+BARE_INVITE = re.compile(r"^(?:please )?subscribe(?: now)?(?: to (?:the|our|this) channel)?(?: for (?:the |our )?(?:next|more|another)(?: \w+)? ?(?:story|stories|tale|tales|one|video|videos)?)?$")
+SAME_ENDING = 0.7  # a little stricter than the reviewer's 0.75, so an ending changed here is never sent back
+
+
+def own_ending(lines: list[dict], topic: str, recent: list[str] | None = None) -> tuple[list[dict], bool]:
+    """A new Short's last line belongs to that Short: a bare "Subscribe for the next story" or one like a recent Short's is replaced before the voice is made (2 Jan
+    2027: Mothman and the Aztec Sun Stone ended on the same words and the reviewer held the second). Returns (lines, changed)."""
+    import difflib
+
+    recent = recent_endings() if recent is None else recent
+    last = _plain(str(lines[-1].get("text", ""))) if lines else ""
+    if not last or not (BARE_INVITE.match(last) or any(difflib.SequenceMatcher(None, last, _plain(r)).ratio() >= SAME_ENDING for r in recent)):
+        return lines, False
+    return [*lines[:-1], {**lines[-1], "text": outro_for(topic, recent, doc=False)}], True
+
+
+def recent_endings(exclude: str = "", fmt: str = "short") -> list[str]:
+    """Last narration line of the newest Shorts (or films, fmt "doc"), so a new one can avoid them."""
     metas = sorted((m for m in config.OUT.glob("*/meta.json") if m.parent.name != exclude), key=lambda m: m.stat().st_mtime, reverse=True)
     out = []
     for m in metas[:40]:
@@ -61,7 +79,7 @@ def recent_endings(exclude: str = "") -> list[str]:
             d = json.loads(m.read_text())
         except ValueError:
             continue
-        if d.get("format", "short") != "doc" and d.get("lines"):
+        if (d.get("format", "short") == "doc") == (fmt == "doc") and d.get("lines"):
             out.append(d["lines"][-1]["text"])
         if len(out) >= 12:
             break
@@ -166,6 +184,8 @@ def _docs() -> list:
             d = json.loads(m.read_text())
         except ValueError:
             continue
+        if __import__("channelauto").group(d):
+            continue  # a film of another channel: its Shorts come from that channel's own topics
         ok = (d.get("review") or {}).get("verdict") == "pass" or (d.get("approved") and d.get("approved_by") == "you")
         scheduled = bool(d.get("publish_at") or d.get("video_id"))  # the Short says "the full story is on our channel": only once that film is on its way
         if d.get("format") == "doc" and d.get("lines") and d.get("chapters") and ok and scheduled and len(d.get("clips", [])) + len(d.get("clips_failed", [])) < MAX_CLIPS:

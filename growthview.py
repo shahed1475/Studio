@@ -6,6 +6,7 @@ import actionlog
 import diagnose
 import drift
 import growthdata
+import knowledge
 import learner
 import policyclass
 import rulesfile
@@ -43,6 +44,7 @@ def view(now: dt.datetime | None = None) -> dict:
         "metrics": {"updated": metrics.get("updated"), "videos": len(vids), "with_ctr": sum(1 for e in vids.values() if e.get("ctr") is not None), "problems": metrics.get("problems", [])[:3]},
         "diagnoses": _safe(diagnoses, []),
         "drift": {"status": d["status"], "have_days": d["have_days"], "need_days": d["need_days"], "events": [e["text"] for e in d["events"]]},
+        "knowledge": _safe(knowledge.view, []),
         "report": _safe(lambda: learner.latest_summary(now, lines=16), ""),
         "edits_pending": len(_safe(actionlog.pending, [])),
         "actions": [{"at": a["at"], "video_id": a["video_id"], "source": a["source"], "why": a["why"][:100], "rolled_back": bool(a.get("rolled_back"))} for a in _safe(lambda: actionlog.actions(3), [])],

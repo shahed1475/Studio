@@ -62,6 +62,9 @@ def rows(meta: dict, source: str = "", recent: list[dict] | None = None) -> list
     out.append(_c("script_length", words >= need, f"{words} words (need {need})"))
     labels = [i for i, t in enumerate(texts) if scriptgen.label_of(t)]
     out.append(_c("no_labels", not labels, f"{len(labels)} lines narrate a chapter label" if labels else "no narrated labels", lines=labels))
+    notes = [i for i, t in enumerate(texts) if scriptgen.research_note(t)]
+    out.append(_c("no_research_notes", not notes, f"{len(notes)} lines read research notes aloud ('The source does not mention ...'): tell the story, "
+                  "and leave out what the source does not say" if notes else "no research note is narrated", lines=notes))
     bad = [i for i, t in enumerate(texts) if URL.search(t) or MARKDOWN.search(t) or EMOJI.search(t)]
     out.append(_c("speakable", not bad, f"{len(bad)} lines hold a link, markup or a symbol a voice would read wrongly" if bad else "every line can be read aloud", lines=bad))
     if texts:
@@ -139,7 +142,7 @@ def can_spend() -> bool:
     import llm
 
     try:
-        return bool(llm.api_key()) and llm.spent_today() < llm.load_config()["daily_budget_usd"] - 0.3
+        return bool(llm.api_key()) and llm.budget_open(0.3)
     except Exception:
         return False
 

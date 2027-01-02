@@ -1,6 +1,7 @@
 # Hand-off: how a scheduler takes Studio's videos
 
 Studio never posts. A video that is approved and has passed its final check becomes a package your scheduler reads and posts at its time.
+For a free scheduler on your own PC that the studio fills for you, see [POSTING.md](POSTING.md).
 
 ## Where
 ```

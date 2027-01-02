@@ -264,7 +264,8 @@ def rewrite_lines(meta: dict, source: str, problems: list[str], chat=None, only:
                    f"SOURCE (the only facts allowed):\n{reviewer.relevant_source(source, " ".join(l["text"] for l in lines), 9000)}\n\nThe fact checker found these problems: {json.dumps(problems)[:2000]}\n\n"
                    f"Narration lines:\n{numbered}\n\nRewrite ONLY the lines that contain a name, year, number or quote the SOURCE does not support, or that the "
                    "problems mention. Use only facts from the SOURCE; if it does not support a detail, drop it or say that some accounts say so. Keep each "
-                   "rewritten line 14 to 24 words with the same meaning and tone. Do not add new details.\n"
+                   "rewritten line 14 to 24 words with the same meaning and tone. Do not add new details. The viewer never sees the SOURCE: never mention it "
+                   "or say what it leaves out.\n"
                    'Reply JSON {"edits": [{"index": 3, "text": "..."}]}')
     except Exception:
         return 0
@@ -278,7 +279,7 @@ def rewrite_lines(meta: dict, source: str, problems: list[str], chat=None, only:
         new_numbers = set(re.findall(r"\d{3,4}", text)) - allowed_numbers - set(re.findall(r"\d{3,4}", lines[i]["text"] if 0 <= i < len(lines) else ""))
         if only is not None and i not in only:
             continue  # 21 Nov 2026: asked to fix line 9, the writer rewrote line 3 and the fix was counted; an edit outside the flagged lines is not taken
-        if 0 <= i < len(lines) and 6 <= len(text.split()) <= 40 and not new_numbers and text != lines[i]["text"]:
+        if 0 <= i < len(lines) and 6 <= len(text.split()) <= 40 and not new_numbers and not scriptgen.research_note(text) and text != lines[i]["text"]:
             lines[i]["text"] = text
             changed += 1
     return changed
@@ -400,7 +401,8 @@ def polish(slug: str, chat=None, rerender=None, now: dt.datetime | None = None) 
     decides again. Once per video, never on a video you approved."""
     now = now or dt.datetime.now(dt.timezone.utc)
     folder = config.OUT / slug
-    meta = json.loads((folder / "meta.json").read_text())
+    record = (folder / "meta.json").read_text()
+    meta = json.loads(record)
     if polish_rounds(meta) >= POLISH_ROUNDS:
         return {"skipped": "already polished"}
     if meta.get("approved_by") == "you" or meta.get("video_id") or meta.get("hold"):
@@ -425,6 +427,8 @@ def polish(slug: str, chat=None, rerender=None, now: dt.datetime | None = None) 
         return {"skipped": "nothing to change"}
     changed = ([f"rewrote {n} narration lines from the source"] if n else []) + (["corrected the description"] if desc else [])
     meta["polish_done"] = {**stamp, "lines": n, "description": desc}
+    if n:
+        keep_copy(folder, record, now)  # before the record says anything new: a copy that fails leaves the film and its record as they were
     reviewer.invalidate(meta)
     _save(folder, meta)
     if n:
@@ -487,6 +491,21 @@ def remake(slug: str, topic: str | None = None, now: dt.datetime | None = None) 
     return {"archived": str(dest), "format": fmt, "topic": topic}
 
 
+def keep_copy(folder: Path, record: str, now: dt.datetime) -> Path:
+    """The video's folder as it was before a repair renders over it (25 Dec 2026: a re-render once deleted a whole video, and the fixer kept no copy).
+    Without the work files, with the record as it was before the repair. output_old/before-rerender/ is one level deeper than anything that scans for videos.
+    Raises if the copy cannot be made: the film is then not touched."""
+    dest_root = config.ROOT / "output_old" / "before-rerender"
+    dest_root.mkdir(parents=True, exist_ok=True)
+    base = f"{folder.name}-{now.strftime('%Y%m%d-%H%M%S')}"
+    dest, n = dest_root / base, 2
+    while dest.exists():
+        dest, n = dest_root / f"{base}-{n}", n + 1
+    shutil.copytree(folder, dest, ignore=shutil.ignore_patterns("work", "*.lock"))
+    records.save(dest, json.loads(record))
+    return dest
+
+
 def _save(folder: Path, meta: dict) -> None:
     records.save(folder, meta)  # atomic and locked; a whole-record save because a repair pass edits many keys
 
@@ -496,7 +515,8 @@ def fix(slug: str, chat=None, rerender=None, now: dt.datetime | None = None) -> 
     """One repair pass over one video. Returns {"fixed": [...], "archived": reason | None, "verdict": ...}."""
     now = now or dt.datetime.now(dt.timezone.utc)
     folder = config.OUT / slug
-    meta = json.loads((folder / "meta.json").read_text())
+    record = (folder / "meta.json").read_text()
+    meta = json.loads(record)
     attempts = meta.get("fix_attempts", 0)
     checks = (meta.get("review") or {}).get("checks", [])
     if attempts >= attempt_limit(checks) or (meta.get("fix_gave_up") and attempts >= MAX_ATTEMPTS and not picture_only(checks)):
@@ -621,6 +641,12 @@ def fix(slug: str, chat=None, rerender=None, now: dt.datetime | None = None) -> 
         agentlog.event("info", f"Set aside and remade: {meta.get('title', slug)}", f"{archive_reason}. {'The topic is back in the queue.' if kept else 'The topic was dropped after two tries.'} Saved in {dest.parent.name}.", now=now)
         return {"fixed": fixed, "archived": archive_reason, "verdict": None, "rerendered": False}
 
+    if rewrite:
+        try:
+            keep_copy(folder, record, now)
+        except OSError:
+            records.save(folder, json.loads(record))  # nothing rendered: the record goes back to what matches the film
+            raise
     reviewer.invalidate(meta)
     meta["fix_attempts"] = attempts + 1
     _save(folder, meta)

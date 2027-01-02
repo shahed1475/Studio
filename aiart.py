@@ -18,6 +18,7 @@ import freeart
 import llm
 import freeart
 import modelcfg
+import scene_era
 
 STYLE = ("Antique storybook illustration, muted watercolour and ink, warm candlelit palette, soft paper texture, painterly, "
          "no text, no letters, no captions, no watermark")
@@ -75,6 +76,20 @@ SHOTS = ("a wide establishing shot of the place, any people small in the frame",
          "an over-the-shoulder shot", "a low angle looking up", "a view through a window or doorway", "an empty room or landscape with no people", "a silhouette against a window, fire or sky")
 
 
+PEOPLE = re.compile(r"\b(man|men|woman|women|couples?|people|family|families|child|children|boys?|girls?|crowds?|soldiers?|sheriff|police|king|queen|monks?|priests?|sailors?|crew|workers?|"
+                    r"villagers?|witness(?:es)?|farmers?|hunters?|scientists?|biologists?|he|she|they)\b", re.I)
+SHOTS_WITHOUT_PEOPLE = {SHOTS[1], SHOTS[6]}  # a hands-only or empty picture cannot show "two couples saw it"
+MODERN = 1900  # from here on a picture may hold electric light, cars and zips: the year in the prompt says which
+EXACTLY = " Show exactly what the scene says: the same number and kind of people, the same action, place and objects, and nothing that is not in it."
+
+
+def _photo_style(year: int | None) -> str:
+    """The realistic look. Its ban on everything modern is right for an old story and wrong for 1966, where it drew lanterns and long coats."""
+    if year is None or year < MODERN:
+        return STYLE_PHOTO
+    return STYLE_PHOTO.replace("No modern objects, no ballpoint pens, no plastic, no zips, no elastic hair ties, no electric light, no text", "No text")
+
+
 def style_for(topic: str) -> str:
     return STYLES[int(hashlib.md5(str(topic).lower().encode()).hexdigest(), 16) % len(STYLES)]
 
@@ -87,25 +102,55 @@ CASE_PICTURES = (" This is a real case: show no identifiable person at all and n
                  "behind. Nothing violent, bloody or graphic.")
 
 
-def prompt_for(line: str, visual: str, topic: str, vertical: bool, style: str | None = None, case: bool = False) -> str:
+def prompt_for(line: str, visual: str, topic: str, vertical: bool, style: str | None = None, case: bool = False, lines: list[dict] | None = None) -> str:
+    """`lines` is the whole script: with it the picture is told the scene's year (scene_era) and to show exactly what the line says. Without it the prompt is the one
+    used until 2 Jan 2027, so a picture drawn then is still found."""
+    year = scene_era.year_for(line, lines) if lines is not None else None
     shape = "vertical 9:16 composition" if vertical else "16:9 widescreen composition"
-    look = STYLE_3D if style == "3d" else STYLE_PHOTO if style == "photo" else style_for(topic)
+    look = STYLE_3D if style == "3d" else _photo_style(year) if style == "photo" else style_for(topic)
     text = f"{look}, {shape}. Story: {_clean(topic, 120)}. Scene: {_clean(line)}. Show: {_clean(visual, 80) or 'the setting of the scene'}."
+    if lines is not None:
+        text += scene_era.sentence(year) + EXACTLY
+    shots = [s for s in SHOTS if s not in SHOTS_WITHOUT_PEOPLE] if lines is not None and not case and PEOPLE.search(str(line)) else SHOTS
     if style == "photo":  # a different camera shot per scene (chosen from the line, so a repeat is a cache hit): the first realistic video drew the same woman by a candle again and again
-        text += f" Shot: {SHOTS[int(hashlib.md5(str(line).encode()).hexdigest(), 16) % len(SHOTS)]}."
+        text += f" Shot: {shots[int(hashlib.md5(str(line).encode()).hexdigest(), 16) % len(shots)]}."
     return text + (NO_WRITING if TEXTY.search(f"{visual} {line}") else "") + (CASE_PICTURES if case else "")
 
 
-def generate(line: str, visual: str, topic: str, vertical: bool = False, now: dt.datetime | None = None, style: str | None = None, case: bool = False):
+def _credit_kept(dest, style: str | None) -> str:
+    """The credit of a picture already drawn: who drew it then (2 Jan 2027: a picture from the free account was credited to the paid model on a re-render)."""
+    try:
+        return dest.with_suffix(".credit").read_text().strip() or credit_for(style)
+    except OSError:
+        return credit_for(style)
+
+
+def generate(line: str, visual: str, topic: str, vertical: bool = False, now: dt.datetime | None = None, style: str | None = None, case: bool = False, lines: list[dict] | None = None):
+    """_draw with the whole script in view (`lines`, see prompt_for). When nothing new can be drawn, the picture an older prompt drew for this line is used
+    rather than none: a re-render on a spent day must not lose its pictures."""
+    got = _draw(line, visual, topic, vertical, now, style, case, lines)
+    if got is None and lines is not None:
+        old = _dest(prompt_for(line, visual, topic, vertical, style, case))
+        if old.exists():
+            return old, _credit_kept(old, style)
+    return got
+
+
+def _dest(prompt: str):
+    return config.CACHE / "art" / (hashlib.md5(prompt.encode()).hexdigest()[:16] + ".jpg")
+
+
+def _draw(line: str, visual: str, topic: str, vertical: bool = False, now: dt.datetime | None = None, style: str | None = None, case: bool = False, lines: list[dict] | None = None):
     """(file, credit) for a new illustration of this scene, or None when drawing is off, over the dollar cap, or failed. style "3d": a 3D animated-film look
     (its own, better model: these pictures become the first frames of animated clips)."""
     now = now or llm._now()
-    prompt = prompt_for(line, visual, topic, vertical, style, case)
-    dest = config.CACHE / "art" / (hashlib.md5(prompt.encode()).hexdigest()[:16] + ".jpg")
+    prompt = prompt_for(line, visual, topic, vertical, style, case, lines)
+    dest = _dest(prompt)
     if dest.exists():  # a picture already drawn costs nothing, so it is served even when drawing is off or the day's budget is spent (a re-render at the cap found no pictures)
-        return dest, credit_for(style)
+        return dest, _credit_kept(dest, style)
     got = freeart.draw(prompt, "short" if vertical else "film", dest, style, now=now)  # the free account first: no money
     if got:
+        dest.with_suffix(".credit").write_text(got[1])
         return got
     if not paid_enabled(now):
         return None
@@ -157,9 +202,10 @@ def thumbnail_art(scene: str, now: dt.datetime | None = None, style: str | None 
     prompt = thumbnail_prompt(scene, style, case)
     dest = config.CACHE / "art" / ("thumb-" + hashlib.md5(prompt.encode()).hexdigest()[:16] + ".jpg")
     if dest.exists():  # already drawn: served for free whatever the budget
-        return dest, credit_for(style)
+        return dest, _credit_kept(dest, style)
     got = freeart.draw(prompt, "thumb", dest, style, now=now)
     if got:
+        dest.with_suffix(".credit").write_text(got[1])
         return got
     if not paid_enabled(now) or llm.spent_today(now) >= llm.load_config()["daily_budget_usd"]:
         return None

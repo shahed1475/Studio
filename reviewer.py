@@ -271,6 +271,14 @@ def footage_checks(meta: dict) -> list[dict]:
     return out
 
 
+def research_note_check(meta: dict) -> dict:
+    """The voice must never read the writer's research notes ('The source does not mention ...')."""
+    import scriptgen
+
+    notes = [i for i, l in enumerate(meta.get("lines", [])) if scriptgen.research_note(l.get("text", ""))]
+    return _c("no_research_notes", not notes, f"lines {notes[:10]} read research notes aloud ('The source does not mention ...')" if notes else "no research note is narrated")
+
+
 def label_check(meta: dict) -> dict:
     """The voice must never read the writer's outline ('Chapter 5: The Temples of Apollo')."""
     import scriptgen
@@ -478,6 +486,7 @@ def rule_checks(meta: dict, probe: dict, existing_titles: list[str], thumb_bytes
     dupes = len(lines) - len(set(lines))
     out += generator_checks(meta, probe)
     out.append(label_check(meta))
+    out.append(research_note_check(meta))
     out.append(_c("script_loop", dupes <= max(1, len(lines) // 10), f"{dupes} repeated narration lines"))
     claims = unhedged_claims([l["text"] for l in meta.get("lines", [])], source, meta.get("verified_claims", []))
     out += metadata_checks(meta)

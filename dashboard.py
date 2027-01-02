@@ -4,6 +4,7 @@
 Stdlib only. Binds to localhost; POSTs must come from the dashboard page itself.
 """
 import alerts
+import audience
 import json
 import os
 import re
@@ -15,7 +16,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import config
 import records
@@ -33,8 +34,8 @@ SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googlea
 JOBS: dict[str, dict] = {}
 JOB_LOCK = threading.Lock()
 YT_STATE = {"connecting": False, "error": ""}
-AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot"}  # jobs that spend the user's AI key
-ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch"}
+AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot", "stage", "film"}  # jobs that spend the user's AI key
+ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch", "voice", "stage", "film"}
 
 
 # ---------- settings ----------
@@ -237,7 +238,7 @@ def autopilot_cfg() -> dict:
 def state() -> dict:
     vids = videos()
     return {
-        "videos": vids, "queue": queue(), "niche": config.niche(),
+        "videos": vids, "queue": queue(), "songs": __import__("stage").songs(), "niche": config.niche(),
         "counts": {k: sum(v["state"] == k for v in vids) for k in ("needs review", "approved", "uploaded")},
         "health": {
             "ollama": writer_status()[0], "model": writer_status()[1], "ffmpeg": bool(shutil.which("ffmpeg")),
@@ -484,7 +485,7 @@ def autopilot_view() -> dict:
         if d.get("publish_at"):
             when = dt.datetime.fromisoformat(d["publish_at"].replace("Z", "+00:00"))
             scheduled.append({**base, "publish_at": d["publish_at"], "uploaded": bool(d.get("video_id")), "final_check": ("passed" if (d.get("prelaunch") or {}).get("ok") else "failed" if d.get("prelaunch") else "pending"),
-                              "bd": scheduler.fmt_local(when, "Asia/Dhaka"), "us": scheduler.fmt_local(when, "America/New_York")})
+                              "bd": scheduler.fmt_local(when, "Asia/Dhaka"), "us": scheduler.fmt_local(when, audience.zone()), "viewers": audience.clocks(when)})
     scheduled.sort(key=lambda x: x["publish_at"])
     return {"scheduled": scheduled, "needs_you": needs, "repairing": repairing}
 
@@ -493,6 +494,8 @@ def autopilot_view() -> dict:
 def start_job(cmd: str, args: list[str]) -> str:
     if cmd not in ALLOWED_JOBS:
         raise ValueError("unknown job")
+    if cmd == "film" and (args[:1] + [""])[0] not in ("explain", "mix") or cmd == "stage" and (args[:1] + [""])[0] not in ("ugc", "cartoon", "film"):
+        raise ValueError("unknown job")  # from the browser: a film explained (free to use, or with the owner's own clips), or a 3D film from an idea; never a file name
     if any(j["status"] == "running" for j in JOBS.values()):
         raise RuntimeError("another job is still running")
     import autopilot
@@ -691,6 +694,103 @@ def _check_key_field(st: dict, field: str, value: str) -> None:
             raise ValueError(f"this key is already saved as the {name} key; each service needs its own key")
 
 
+MAX_EDIT_BYTES = 4 * 1024**3
+
+
+def replace_video(slug: str, stream, size: int) -> dict:
+    """Put the owner's hand edit in place of a video. The new file must be a video of the same shape; the old one is kept beside it (video.before_edit.mp4).
+    Every earlier check and approval is dropped: what they checked is not this file."""
+    import shutil
+    import tempfile
+
+    import platforms
+    import reviewer
+
+    folder = config.OUT / safe_slug(slug)
+    d = json.loads((folder / "meta.json").read_text())
+    if d.get("video_id") or d.get("exported_at"):
+        raise ValueError("this video has already been handed off")
+    if not 0 < size <= MAX_EDIT_BYTES:
+        raise ValueError("choose an MP4 of up to 4 GB")
+    if shutil.disk_usage(folder).free < size + 1024**3:
+        raise ValueError("there is not enough free disk space for this file")
+    fd, name = tempfile.mkstemp(dir=folder, prefix=".edit-", suffix=".mp4")
+    part = Path(name)
+    try:
+        with open(fd, "wb") as f:
+            left = size
+            while left:
+                chunk = stream.read(min(1 << 20, left))
+                if not chunk:
+                    raise ValueError("the upload stopped before the end")
+                f.write(chunk)
+                left -= len(chunk)
+        new, old = platforms.probe(part), platforms.probe(folder / "video.mp4")
+        if not new:
+            raise ValueError("this file is not a video the studio can read")
+        if old and (new["height"] > new["width"]) != (old["height"] > old["width"]):
+            raise ValueError("your edit has a different shape: export it upright for a Short, wide for a long video")
+        keep = folder / "video.before_edit.mp4"
+        if old and not keep.exists():
+            (folder / "video.mp4").replace(keep)
+        part.chmod(0o644)
+        part.replace(folder / "video.mp4")
+    finally:
+        part.unlink(missing_ok=True)
+    srt = folder / "captions.srt"
+    moved = not old or abs(new["seconds"] - old["seconds"]) > 0.5
+    if moved and srt.exists():
+        srt.replace(folder / "captions.before_edit.srt")  # its times belong to the old cut
+
+    def drop(r):
+        reviewer.invalidate(r)
+        r["approved"] = False
+        for k in ("approved_by", "publish_at"):
+            r.pop(k, None)
+        r["edited_by_hand"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    records.update(folder, drop)
+    return {"ok": True, "captions_set_aside": moved}
+
+
+def channelauto_route(path: str, b: dict) -> dict:
+    import autopilot
+    import channelauto
+
+    if __import__("tenantmode").is_tenant():
+        raise ValueError("not available in a user studio")
+    cid = safe_slug(str(b.get("id", "")))
+    channelauto.channelconfig.load(cid)
+    if path == "/api/channelauto/save":
+        channelauto.save(cid, {k: b[k] for k in ("on", "short", "doc") if k in b}, autopilot.load_config())
+    elif path == "/api/channelauto/topic":
+        channelauto.add_topics(cid, [str(b.get("topic", ""))])
+    elif path == "/api/channelauto/remove":
+        channelauto.remove_topic(cid, str(b.get("topic", "")))
+    else:
+        raise ValueError("unknown action")
+    return channelauto.view()
+
+
+def posting_route(path: str, b: dict) -> dict:
+    import posting
+
+    if __import__("tenantmode").is_tenant():
+        raise ValueError("not available in a user studio")
+    if path == "/api/posting/save":
+        st = load_settings()
+        new = posting.merged(st, b)
+        if str(b.get("key") or "").strip():
+            _check_key_field(st, "posting", new["posting"]["key"])
+        save_settings(new)
+        return posting.view()
+    if path == "/api/posting/accounts":
+        return {"accounts": posting.accounts()}
+    if path == "/api/posting/send":
+        return {"platforms": posting.send(posting.find(safe_slug(str(b.get("slug", "")))), again=b.get("again") is True)}
+    raise ValueError("unknown action")
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -842,6 +942,30 @@ class H(BaseHTTPRequestHandler):
             self.send_json(r) if r else self.send_json({"error": "no such report"}, 404)
         elif u.path == "/api/growth":
             self.send_json(growth_view())
+        elif u.path in ("/api/tools", "/api/posting"):  # the owner's own tools (toolbox.py) and scheduler (posting.py); the view never holds the key
+            import tenantmode
+
+            if tenantmode.is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            self.send_json(__import__("toolbox" if u.path == "/api/tools" else "posting").view())
+        elif u.path in ("/api/library", "/api/films") or u.path.startswith("/library/file/"):  # the Downloads page (libraryview.py): read only, the owner's studio only
+            import libraryview
+            import tenantmode
+
+            if tenantmode.is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            if u.path == "/api/library":
+                return self.send_json(libraryview.view())
+            if u.path == "/api/films":
+                try:
+                    return self.send_json(libraryview.films(parse_qs(u.query).get("q", [""])[0]))
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                except Exception:  # the Internet Archive did not answer
+                    return self.send_json({"error": "The Internet Archive did not answer. Try again in a minute."}, 502)
+            parts = [unquote(x) for x in u.path[len("/library/file/"):].split("/")]
+            f = libraryview.file_path(*parts) if len(parts) == 2 else None
+            self.send_ranged(f, libraryview.KINDS[f.suffix.lower()]) if f else self.send_error(404)
         elif u.path == "/now":
             self.send_page_file("now.html")
         elif u.path == "/api/now":
@@ -850,6 +974,13 @@ class H(BaseHTTPRequestHandler):
             self.send_json(nowview.build())
         elif u.path == "/channels":
             self.send_page_file("channels.html")
+        elif u.path == "/api/social":
+            import socialweb
+
+            try:
+                self.send_json(socialweb.view())
+            except ValueError as e:
+                self.send_json({"error": str(e)}, 400)
         elif u.path == "/api/channels":
             import channelsview
 
@@ -864,6 +995,12 @@ class H(BaseHTTPRequestHandler):
             self.serve_footage(u.path[len("/footage/file/"):])
         elif u.path == "/api/state":
             self.send_json(state())
+        elif u.path == "/api/voice":
+            self.send_json(__import__("localvoice").view())
+        elif u.path == "/api/channelauto":
+            if __import__("tenantmode").is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            self.send_json(__import__("channelauto").view())
         elif u.path == "/api/autopilot":
             import autopilot
             import newswatch
@@ -885,6 +1022,8 @@ class H(BaseHTTPRequestHandler):
             self.send_json(risk_view())
         elif u.path == "/api/agent":
             self.send_json(agent_view())
+        elif u.path == "/api/free":
+            self.send_json(__import__("freesetup").view())
         elif u.path == "/api/llm":
             self.send_json(llm_view())
         elif u.path == "/api/youtube":
@@ -1055,17 +1194,73 @@ class H(BaseHTTPRequestHandler):
         if not self._authed():
             return self.send_json({"error": "sign in again"}, 401)
         n = int(self.headers.get("Content-Length") or 0)
+        if path == "/api/social/upload":  # the raw mp4 of a post the owner writes (socialown.py); not JSON
+            import socialown
+            import tenantmode
+
+            try:
+                if tenantmode.is_tenant():
+                    raise ValueError("not available in a user studio")
+                return self.send_json({"id": socialown.save_media(self.rfile, n)})
+            except Exception as e:
+                self.close_connection = True  # the body may be half read
+                return self.send_json({"error": f"{e}"}, 400)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
             self.send_json(self.route(urlparse(self.path).path, body))
         except Exception as e:
             self.send_json({"error": f"{e}"}, 400)
 
+    def do_PUT(self):
+        """Two uses: the owner's own edit of a video (replace_video) and the owner's own clips (myclips.add). The same host, origin and login checks as do_POST; the file is streamed to disk, never held in memory."""
+        host, origin, u = self.headers.get("Host", ""), self.headers.get("Origin", ""), urlparse(self.path)
+        self.close_connection = True  # a refused upload is not read to its end
+        if host not in allowed_hosts() or (origin and urlparse(origin).netloc != host):
+            return self.send_json({"error": "forbidden"}, 403)
+        if not self._authed():
+            return self.send_json({"error": "sign in again"}, 401)
+        if u.path == "/api/library/add":
+            import myclips
+            import tenantmode
+
+            if tenantmode.is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                return self.send_json(myclips.add(self.rfile, int(self.headers.get("Content-Length") or 0), q.get("set", ""), q.get("name", ""), q.get("basis", ""), q.get("note", ""), q.get("shows", "")))
+            except Exception as e:
+                return self.send_json({"error": f"{e}"}, 400)
+        if u.path != "/api/video/replace":
+            return self.send_json({"error": "not found"}, 404)
+        try:
+            self.send_json(replace_video(parse_qs(u.query).get("slug", [""])[0], self.rfile, int(self.headers.get("Content-Length") or 0)))
+        except Exception as e:
+            self.send_json({"error": f"{e}"}, 400)
+
     def route(self, path, b):
+        if path.startswith("/api/posting/"):  # the owner's own scheduler (posting.py): off until they save a key and switch it on
+            return posting_route(path, b)
+        if path == "/api/voice":
+            import localvoice
+
+            if b.get("engine") not in localvoice.ENGINES:
+                raise ValueError("choose one of the two voices")
+            if b["engine"] == "kokoro" and not localvoice.installed():
+                raise ValueError("download the voice first")
+            st = load_settings()
+            st["voice_engine"] = b["engine"]
+            save_settings(st)
+            return localvoice.view()
+        if path.startswith("/api/channelauto/"):  # each channel's own share of Autopilot (channelauto.py)
+            return channelauto_route(path, b)
         if path.startswith("/api/desk/"):  # the owner's task bar and standing advice (ownerdesk.py): notes and advice only, never a switch
             import ownerdesk
 
             return ownerdesk.handle(path, b)
+        if path.startswith("/api/social/"):  # Buffer accounts and channel ticks (socialweb.py); a key goes in and never comes back
+            import socialweb
+
+            return socialweb.handle(path, b)
         if path == "/api/job/stop":
             return stop_job(str(b.get("id", "")))
         if path == "/api/job":
@@ -1129,7 +1324,7 @@ class H(BaseHTTPRequestHandler):
             cfg = llm.load_config()
             cfg.update({k: v for k, v in clean.items() if k != "models"})
             cfg["models"].update(clean.get("models", {}))
-            if (cfg["enabled"] or cfg["free"]) and not (llm.api_key() or llm.anthropic_key() or (key or "").strip() or (akey or "").strip()):
+            if not llm.zero_dollar(cfg) and (cfg["enabled"] or cfg["free"]) and not (llm.api_key() or llm.anthropic_key() or (key or "").strip() or (akey or "").strip()):
                 raise ValueError("save your OpenRouter or Anthropic key before turning it on")
             llm.save_config(cfg)
             st = load_settings()
@@ -1155,6 +1350,20 @@ class H(BaseHTTPRequestHandler):
                 st["openrouter_key"] = key
                 save_settings(st)
             return {"ok": True}
+        if path in ("/api/free/on", "/api/free/key"):  # the studio at $0 (freesetup.py); the view never holds a key
+            import freesetup
+
+            if __import__("tenantmode").is_tenant():
+                raise ValueError("not available in a user studio")
+            if path == "/api/free/on":
+                return freesetup.turn_on()
+            st, env, value = load_settings(), str(b.get("env", "")), str(b.get("value", "")).strip()
+            new = freesetup.put_key(st, env, value)
+            field = next((k for k in new if k != "free_keys" and new.get(k) != st.get(k)), None)
+            if field:
+                _check_key_field(st, field, value)
+            save_settings(new)  # owner-only file
+            return freesetup.view()
         if path == "/api/llm/test":
             import llm
 

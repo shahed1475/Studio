@@ -58,6 +58,8 @@ def test_save_test_switch_on_and_remove_by_clicking(app):
     b, url, tmp = app
     b.open(url + "/#settings")
     b.until("!!document.getElementById('anthropickey')")
+    b.js("openSetting('anthropickey')")  # every settings card starts closed
+    b.until("document.getElementById('anthropickey')?.open === true")
     assert "Not configured" in card(b) and b.js("document.getElementById('ank').type") == "password"
     b.js(f"document.getElementById('ank').value = '{KEY}'")
     b.click(button("Save key"))

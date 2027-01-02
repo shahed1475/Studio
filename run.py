@@ -16,6 +16,7 @@
   python run.py policywatch      daily: has YouTube changed its rule pages?
   python run.py titletest        daily: weak title? suggest (or change) one, then check it was better
   python run.py report           daily: one plain-English summary in the activity feed (made, uploaded, coming, cost, problems)
+  python run.py free [on]        what runs the studio at $0, and which free keys are missing; on: set the daily cap to $0
   python run.py state            print the server-only settings (secrets hidden) as Markdown
   python run.py backup           nightly: copy the records and settings (no secrets, no videos) to backups/, seven kept
   python run.py recheck          hourly: review one uploaded video again; repair its metadata, or take a failing scheduled one back to private
@@ -35,7 +36,8 @@
   python run.py google-trends    today's trending searches in the US, UK and Europe -> data/trends/google/
   python run.py space [--clean] [--days N]   what each folder takes; --clean removes set-aside videos, cache and old hand-off packages
   python run.py fetch TASK       the download agent: e.g. fetch "8 clips of northern lights" -> licensed files and credits in library/
-  python run.py film search WORDS | film make ID | film export NAME   public-domain films for the movie channel (films/)
+  python run.py film search WORDS | film make ID | film explain ID [--long] | film export NAME   public-domain films for the movie channel (films/)
+  python run.py stage ugc|cartoon|film "IDEA" [--music=SONG]   a 3D film with its own characters, voices and music, drawn on this PC (stage.py)
   python run.py profiles       the channels (config/channels/) and the platforms each posts to
   python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<channel>/<time>_<name>/)
   python run.py list             show videos and their status
@@ -44,6 +46,7 @@ Agents and checks:
   python run.py agents           every agent's health, playbook and last behaviour check
   python run.py agent-review     daily: behaviour checks (agenteval), trace triage, lessons prune
   python run.py doctor           every 6 h: stale or failing agents, safe fixes only, post-mortems
+  python run.py social           queue approved Shorts to the ticked TikTok and Instagram channels ("social status" shows the calendar)
   python run.py guardian         hourly: hold, repair and reissue videos that are not public (never makes one public)
   python run.py unstick          move stuck drafts up the escalation ladder
   python run.py agent [force]    the growth agent's daily research
@@ -67,9 +70,12 @@ Repairs and owner commands:
 Growth and research:
   python run.py growthdata       our own numbers from the Analytics and Reporting APIs (read-only)
   python run.py diagnose         one main problem per video, owner tasks only
+  python run.py knowledge [study KIND | forget KIND]   what the script writers know for each kind of video, and what they learned (knowledge.py)
   python run.py learn            the weekly report from our own numbers
   python run.py audit-queue      rank and check the topic queue
   python run.py tidy-strategies  tidy the growth agent's strategy list
+  python run.py voice [setup]  which voice narrates; setup downloads the free voice that runs on this PC (about 115 MB, once)
+  python run.py post [NAME [--again]]  finished videos and where your own scheduler has them; with a name, send that one now
   python run.py channel-sync [--apply]   read the channel and write its real video ids into local records
   python run.py writer-bench     free models write Short scripts, scored by free rules (nothing trained)
   python run.py writer-bench-judge   a few cents: Claude judges one bench model's scripts (a report, never training data)
@@ -245,6 +251,22 @@ def _draft_topic(fmt: str) -> str | None:
 
 
 def _best_topic(fmt: str) -> str | None:
+    """The next topic (_pick_topic), noted as in work until its script is saved. One left over from a run that never finished its script goes back to the queue first."""
+    left = topicqueue.working_on(fmt)
+    if left and left == _draft_topic(fmt):
+        left = None  # its written draft waits for a judge and is picked up again below: not a failure
+    if left:
+        import agentlog
+
+        _, kept = topicqueue.rescue(fmt)
+        agentlog.event("info", f"{'Put back' if kept else 'Gave up on'} a topic: {left[:70]}", "Its script was not finished last time (a failed check, a restart or a power cut). "
+                       + ("It is back at the end of the queue." if kept else f"It failed {topicqueue.MAX_TRIES} times, so it left the queue."))
+    topic = _pick_topic(fmt)
+    topicqueue.set_working(fmt, topic)
+    return topic
+
+
+def _pick_topic(fmt: str) -> str | None:
     """The queued topic the research and growth data like best that can be made well; the first in the queue if that ranking cannot run."""
     import topicrank
 
@@ -252,7 +274,7 @@ def _best_topic(fmt: str) -> str | None:
     if pinned:
         return pinned
     waiting = _draft_topic(fmt)  # then a written documentary draft that waits for its fact-check: its topic left the queue when it was picked, so without
-    if waiting:                  # this the draft was orphaned by a judge outage and only a hand-made pin brought it back (22 Nov 2026 audit)
+    if waiting and not __import__("channelauto").other_channels_topic(waiting):  # this the draft was orphaned by a judge outage and only a hand-made pin brought it back (22 Nov 2026 audit)
         print(f"  a saved draft waits for its fact-check: {waiting}")
         return waiting
     try:
@@ -450,6 +472,8 @@ def _cmd_make(topic: str | None = None, extra: dict | None = None) -> Path:
     if not data:
         raise SystemExit("could not generate a script")
     data.update(extra or {})
+    if topicqueue.working_on("short") == topic:
+        topicqueue.set_working("short", None)  # from here _produce_short looks after the topic
     return _produce_short(data, topic, pending=not extra)
 
 
@@ -506,7 +530,7 @@ def _produce_short(data: dict, topic: str, requeue: bool = True, pool_size: int 
 
         bl_got = _blender_scenes(data, durations, "short", (config.WIDTH, config.HEIGHT))  # a vertical globe at the story's place, a true-to-the-line 3D scene (blenderscenes.py)
         bl_still = {data["lines"][i]["text"]: (pic, credit) for i, (pic, credit) in bl_got.items() if pic.suffix.lower() == ".png"}
-        art = lambda l: bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), topic, vertical=True, style=data.get("art_style"), case=_is_case(data))
+        art = lambda l: bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), topic, vertical=True, style=data.get("art_style"), case=_is_case(data), lines=data["lines"])
         finder = _real_finder(data, "short")
         clips, credits, stats = footage.scene_images(data["lines"], topic, data.get("anchors") or [], pool_size=pool_size, judge=_image_judge(topic),
                                                      art=art, art_limit=12 if data.get("art_style") == "3d" else aiart.MAX_PER_VIDEO["short"],
@@ -584,8 +608,8 @@ def _second_sources(topic: str, arts: list[dict]) -> tuple[bool, dict | None]:
         return False, None
 
 
-def cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
-    return _charged(lambda t: _cmd_doc(t, photo), topic)
+def cmd_doc(topic: str | None = None, photo: bool = False, extra: dict | None = None) -> Path:
+    return _charged(lambda t: _cmd_doc(t, photo, **({"extra": extra} if extra else {})), topic)
 
 
 MIN_VARIETY = 0.55  # share of a documentary's scenes that must show a different picture (Pied Piper showed 28%, Delphi 100%)
@@ -650,7 +674,8 @@ def _set_aside_pending(saved: dict, why: str) -> None:
     print(f"  saved script set aside ({why}): {keep.name}")
 
 
-def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
+def _cmd_doc(topic: str | None = None, photo: bool = False, extra: dict | None = None) -> Path:
+    """`extra`: what the channel adds to the record (channel_options)."""
     import random
 
     saved = _pending_doc() if not topic else None
@@ -670,7 +695,7 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
     if not topic:
         topic = _best_topic("doc")
         if not topic:
-            cmd_research(3)
+            cmd_research(3) if config._owner_niche() else cmd_ideas(5)  # the country research finds folklore: another subject asks for its own
             topic = _best_topic("doc")
         if not topic:
             raise SystemExit("no topics: could not make any ideas")
@@ -685,8 +710,8 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
     arts = arts[:keep]
     src = (arts[0]["title"], "\n\n".join(f"[{a['title']}]\n{a['text']}" for a in arts)) if arts else None
     print(f"  source articles: {', '.join(a['title'] for a in arts) or 'none found (script will be flagged for a human check)'}")
-    attempted, extra = _second_sources(topic, arts) if src else (False, None)
-    gtext = (src[1] + ("\n\n" + extra["text"] if extra else "")) if src else None  # the article text, plus the verified passages when second sources are on
+    attempted, more = _second_sources(topic, arts) if src else (False, None)
+    gtext = (src[1] + ("\n\n" + more["text"] if more else "")) if src else None  # the article text, plus the verified passages when second sources are on
     for attempt in range(4):
         try:
             data = scriptgen.doc_script(topic, grounded=gtext)
@@ -703,10 +728,10 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
             if src:
                 data["sources"] = [f"Wikipedia: {a['title']} (CC BY-SA 4.0), retold in our own words" for a in arts] + [a["url"] for a in arts]
             if attempted:
-                data["sources_extra"] = (extra or {}).get("items", [])
+                data["sources_extra"] = (more or {}).get("items", [])
                 data["sources"] = [*data.get("sources", []), *[i["url"] for i in data["sources_extra"]]]  # addresses only: a page's own title is never written into the public description
-                if extra and extra.get("element"):
-                    data["original_element"] = extra["element"]
+                if more and more.get("element"):
+                    data["original_element"] = more["element"]
             data["anchors"] = anchor_terms(topic, data.get("anchors", []), src[0] if src else "")
             break
         except Exception as e:
@@ -719,8 +744,11 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
         raise SystemExit("could not generate a documentary script")
     if photo:  # realistic invented people (owner's request): the video is held and unapproved, nothing about it goes out until the owner says so
         data.update(art_style="photo", art_first=True, hold=True)
+    data.update(extra or {})
     PENDING_DOC.parent.mkdir(parents=True, exist_ok=True)
     _write_pending({"data": data, "folder": "", "tries": 0})
+    if topicqueue.working_on("doc") == topic:
+        topicqueue.set_working("doc", None)  # the script is saved: a later stop resumes it
     return _produce_doc(data)
 
 
@@ -817,7 +845,7 @@ def _produce_doc(data: dict, folder: Path | None = None) -> Path:
         forced, ran_out, short_of_art = _forced_art(data), [], []
 
         def art(l):  # a line Blender drew is not drawn again; style "3d": a 3D animated-film look
-            got = bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), data["topic"], style=data.get("art_style"), case=_is_case(data))
+            got = bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), data["topic"], style=data.get("art_style"), case=_is_case(data), lines=data["lines"])
             if got is None and _free_pictures_spent():
                 (ran_out if l["text"] in forced else short_of_art).append(l["text"])  # a scene that must (or could) be drawn found today's free allowance spent
             return got
@@ -1144,6 +1172,31 @@ def cmd_export(name: str, args: list[str]) -> None:
     print(f"Ready to post: {out}")
 
 
+def cmd_voice(args: list[str]) -> None:
+    """The voice that runs on this PC (localvoice.py)."""
+    import localvoice
+
+    if args[:1] == ["setup"]:
+        localvoice.setup()
+    v = localvoice.view()
+    print(f"Narration voice: {'the voice on this PC' if v['engine'] == 'kokoro' else 'Microsoft Edge (online)'}. The voice on this PC is {'ready' if v['installed'] else 'not downloaded: run.py voice setup'}.")
+
+
+def cmd_post(args: list[str]) -> None:
+    """Finished packages and the owner's own scheduler (posting.py)."""
+    import posting
+
+    try:
+        if args:
+            for name, r in posting.send(posting.find(args[0]), again="--again" in args).items():
+                print(f"{name}: {r['state']}" + (f" ({r['why']})" if r.get("why") else ""))
+            return
+    except posting.PostingError as e:
+        raise SystemExit(str(e)) from None
+    for v in posting.packages():
+        print(v["title"] + ": " + (", ".join(f"{x['platform']} {x.get('state', 'not sent yet')}" for x in v["platforms"]) or "no platform chosen"))
+
+
 def cmd_list() -> None:
     for m in sorted(config.OUT.glob("*/meta.json")):
         d = json.loads(m.read_text())
@@ -1192,6 +1245,10 @@ def main() -> None:
         import seo
 
         seo.make(config.OUT / a[1])
+    elif a[0] == "social":
+        import socialqueue
+
+        print(json.dumps(socialqueue.calendar() if a[1:] == ["status"] else socialqueue.tick()))
     elif a[0] == "guardian":
         import guardian
 
@@ -1352,10 +1409,28 @@ def main() -> None:
                 raise SystemExit(f"Not used: {e}") from None
             except FileExistsError as e:
                 raise SystemExit(str(e)) from None
+        elif a[1] == "explain":  # a Short, or --long: a widescreen video, that explains the film with its own pictures (filmexplain.py)
+            import filmexplain
+
+            try:
+                print(f"Draft ready, waiting for you: {filmexplain.explain(a[2], 'long' if '--long' in a else 'short', '--replace' in a)}")
+            except (pdfilms.NotFree, filmexplain.NoFacts, ValueError, FileExistsError) as e:
+                raise SystemExit(f"Not made: {e}") from None
+        elif a[1] == "mix":  # a film explained with the owner's own clips (clipexplain.py, myclips.py)
+            import clipexplain
+            import filmexplain
+
+            rest = [x for x in a[2:] if not x.startswith("--")]
+            if len(rest) < 3 or not rest[1].isdigit():
+                raise SystemExit('film mix "FILM NAME" YEAR SET [SET...] [--long]')
+            try:
+                print(f"Draft ready, waiting for you: {clipexplain.explain(rest[0], int(rest[1]), rest[2:], 'long' if '--long' in a else 'short', '--replace' in a)}")
+            except (filmexplain.NoFacts, ValueError, FileExistsError) as e:
+                raise SystemExit(f"Not made: {e}") from None
         elif a[1] == "export":
             print(f"Ready to post: {pdfilms.approve_and_export(a[2])}")
         else:
-            raise SystemExit("film search WORDS | film make IDENTIFIER | film export FOLDER")
+            raise SystemExit("film search WORDS | film make IDENTIFIER | film explain IDENTIFIER [--long] | film mix \"FILM NAME\" YEAR SET [--long] | film export FOLDER")
     elif a[0] == "profiles":  # the channels this studio makes videos for (config/channels/*.json) and where each one posts
         import channelconfig
 
@@ -1485,6 +1560,8 @@ def main() -> None:
             print(f"YouTube login expired or refused ({type(e).__name__}): re-run the login. Nothing was changed.")
             raise SystemExit(2)
         plan = channelsync.plan_adoptions(channelsync.local_records(config.OUT), vids)
+        if "--apply" in a:
+            print(f"Kept a list of the channel's {channelsync.save_snapshot(config.OUT.parent / 'data' / 'channel_videos.json', vids)} videos for the duplicate check.")
         print(f"Channel: {len(vids)} videos. Local folders already holding an id: {plan['already']}.")
         for r in plan["adopt"]:
             print(f"  ON YOUTUBE, record missing: {r['slug']} -> {r['video_id']} (matched by {r['by']}, scheduled {r['publishAt']})")
@@ -1527,6 +1604,9 @@ def main() -> None:
 
         out = learner.run()
         print(json.dumps(out, indent=2))
+        import knowledge
+
+        print("knowledge:", knowledge.keep_up() or "nothing to read this week")
         print(learner.latest_summary(dt.datetime.now(dt.timezone.utc), lines=40))
     elif a[0] == "policy":  # YouTube rule-page changes and the hold on scheduling and uploads (the owner releases it)
         import policyclass
@@ -1631,6 +1711,35 @@ def main() -> None:
         key = llm.api_key()
         out = dailyreport.run(credit=risk.credit_left(key) if key else None)
         print(out.get("text") if out.get("written") else "today's report was already written")
+    elif a[0] == "stage":  # a 3D film from an idea (stage.py): stage ugc|cartoon|film "IDEA", or stage FILE.json
+        import stage
+
+        try:
+            if len(a) > 1 and a[1].endswith(".json"):
+                print("Draft ready, waiting for you:", stage.film(json.loads(Path(a[1]).read_text()), replace="--replace" in a))
+            elif len(a) > 2:
+                print("Draft ready, waiting for you:", stage.make(" ".join(x for x in a[2:] if not x.startswith("--music=")), a[1], music=next((x[8:] for x in a[2:] if x.startswith("--music=")), "")))
+            else:
+                raise SystemExit('stage ugc|cartoon|film "IDEA" [--music=SONG] | stage SCREENPLAY.json [--replace]')
+        except (ValueError, FileExistsError, FileNotFoundError) as e:
+            raise SystemExit(f"Not made: {e}") from None
+    elif a[0] == "knowledge":  # what the script writers know and learned (knowledge.py)
+        import knowledge
+
+        try:
+            print(knowledge.command(a[1:]))
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
+    elif a[0] == "voice":
+        cmd_voice(a[1:])
+    elif a[0] == "post":
+        cmd_post(a[1:])
+    elif a[0] == "free":  # the studio at $0: which free service does each job, and the switch (freesetup.py)
+        import freesetup
+
+        if a[1:2] == ["on"]:
+            freesetup.turn_on()
+        print(freesetup.text())
     elif a[0] == "state":
         import serverstate
 

@@ -4,7 +4,9 @@ import re
 
 import requests
 
+import audience
 import config
+import knowledge
 import llm
 
 
@@ -54,7 +56,7 @@ def _review_chat(prompt: str, avoid=None) -> dict:
 def ideas(n: int = 10) -> list[str]:
     nc = config.niche()
     data = _chat(
-        f"You plan YouTube Shorts for a US audience.\nNiche: {nc['name']}\nAudience: {nc['audience']}\n"
+        f"You plan YouTube Shorts.\nViewers: {audience.for_writer()}\nNiche: {nc['name']}\nAudience: {nc['audience']}\n"
         f"Angle: {nc['channel_angle']}\n\nGive {n} specific, different story topics: "
         + ("public-domain folk tales, fables and legends from around the world, or well-documented historical events and mysteries that have a surprising twist. "
            if config._owner_niche() else "well-documented subjects of this niche that each have an encyclopedia article, each with a surprising or little-known angle. ")
@@ -78,6 +80,17 @@ def short_word_range(lines: int = 11, pause: float | None = None) -> tuple[int, 
     return max(70, hi - 20), max(90, hi)
 
 
+def _endings_note(fmt: str) -> str:
+    """The last lines of the newest videos, for the writer to stay away from; empty when there are none or they cannot be read."""
+    try:
+        import clipper
+
+        used = clipper.recent_endings(fmt=fmt)[:5]
+    except Exception:
+        used = []
+    return f"Endings already used, never write one like these: {json.dumps(used, ensure_ascii=False)}. " if used else ""
+
+
 def short_prompt(topic: str, grounded: str | None = None) -> str:
     """The Short script prompt, one place for production and the writer bench (writerbench.py)."""
     nc = config.niche()
@@ -89,7 +102,7 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
     case = case_rules(topic)
     src += f"- {case}\n" if case else ""  # a real case or unsolved crime: documented facts, attribution, nothing graphic, no accusation
     return (
-        f"Write a YouTube Short script for a US audience.\nTopic: {topic}\nNiche: {nc['name']}\n"
+        f"Write a YouTube Short script.\nViewers: {audience.for_writer()}\nTopic: {topic}\nNiche: {nc['name']}\n"
         f"Style: {nc['style']}\n\nRules:\n"
         f"- Tell it as a short story in 10 to 12 lines of 8 to 12 words each, {lo_words} to {hi_words} words in total, never more (it must run under a minute: competitor Shorts that reached 20,000 views ran 51 seconds at the median).\n"
         "- Story arc: a hook that raises a question, the setting, rising tension, the twist or turning point, then the payoff.\n"
@@ -100,10 +113,12 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
         "- Use only stories whose source is public domain (old folk tales, myths, fables, pre-1930 works) or real history.\n"
         "- Only state facts you are sure are true. No invented statistics, prices or quotes. Name who says each disputed claim and when ('Herodotus wrote', 'Kaper argued in 2015'): never present a legend or one scholar's theory as settled fact, and never in the hook (ask it as a question or say 'supposedly').\n"
         "- Where SOURCES say who told the story or how we know it, use that as a curiosity line: how we know it is part of the answer.\n"
-        "- Write for the ear, as a lively storyteller who has just found something astonishing: plain American English, short punchy sentences, one idea per line, rhythm that builds; no emojis, no hashtags in narration.\n"
+        "- Write for the ear, as a lively storyteller who has just found something astonishing: plain spoken English, short punchy sentences, one idea per line, rhythm that builds; no emojis, no hashtags in narration.\n"
         "- The payoff is the line before the last and it is the strongest specific finding in SOURCES that answers line 1: the newest or best-supported explanation, with who said it and when. Never a vague 'experts doubt it' or 'it remains a mystery'. Only if SOURCES truly give no answer, say exactly what each side claims. Never end on a new question.\n"
-        "- The last line is a short invitation to subscribe to the channel for the next story. Say 'subscribe': YouTube has subscribers, not followers, so never 'follow'.\n"
+        "- Feeling: let the viewer feel what it was like for the people in it (fear, wonder, loss, relief) through what SOURCES say they saw, did or lost. Never claim a feeling nobody recorded.\n"
+        "- The last line is a short invitation to subscribe, 8 to 14 words, that could end only this story: name something from it and the feeling it leaves. Never a bare 'Subscribe for the next story'. Say 'subscribe': YouTube has subscribers, not followers, so never 'follow'.\n"
         "- For every line give 'visual': 2 to 3 words to search for a picture of (e.g. 'Knossos palace'); name the real place, person or object.\n"
+        f"{knowledge.brief('shorts')}\n"
         f"{src}\n"
         'Return JSON: {"title": "under 70 chars, no clickbait lies", "description": "2 sentences", '
         '"tags": ["..."], "anchors": ["3 to 5 real names at the heart of the story, as in archive image titles"], "lines": [{"text": "...", "visual": "..."}]}'
@@ -113,7 +128,8 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
 
 def script(topic: str, grounded: str | None = None, note: str = "") -> dict:
     """`note` is what went wrong with the last try (run._cmd_make): free writers undershoot the word budget by about 15 percent and a retry that repeats the same prompt repeats the mistake."""
-    base = short_prompt(topic, grounded) + (f"\n{note}\n" if note else "")
+    used = _endings_note("short")
+    base = short_prompt(topic, grounded) + (f"\n{used}\n" if used else "") + (f"\n{note}\n" if note else "")
     llm.begin_script()
     FACTCHECK.clear()
     data = _script_chat(base)
@@ -128,6 +144,9 @@ def script(topic: str, grounded: str | None = None, note: str = "") -> dict:
     if len(lines) < 9 or words < 85:
         raise ValueError(f"script too thin ({len(lines)} lines, {words} words)")
     lines, _ = subscribe_invitation(lines)
+    import clipper
+
+    lines, _ = clipper.own_ending(lines, topic)
     return {
         "topic": topic, "grounded": bool(grounded), "script_model": _writer_model(), "script_writers": llm.writers(), "script_factcheck": factchecks() or None,
         "anchors": [str(a).strip() for a in data.get("anchors", []) if str(a).strip()][:5],
@@ -344,6 +363,18 @@ STRUCTURE_LABEL = re.compile(r"^\s*(?:the\s+)?(?:hook|cold open|setting|rising t
                              r"closing value|curiosity|story|outro|intro(?:duction)?)\s*[:\u2013\u2014-]\s+", re.I)
 
 
+# The writer sometimes reads its own research notes aloud ("The source mentions X but does not describe Y", six lines of the Roanoke film, 25 Dec 2026).
+# Only "the source" / "the supplied text" speaking as the material we gave the writer: "the sources disagree" and "that source is lost" are honest narration.
+RESEARCH_NOTE = re.compile(r"(?:^|[.!?;:]\s+)the source (?:does not|mentions|notes|says|describes|names|states|gives|provides|offers|records|reports|only|also)\b"
+                           r"|\bthe (?:source|excerpt) does not (?:mention|describe|specify|name|give|include|say|state)\b"
+                           r"|\b(?:the|this) (?:supplied|provided|attached) (?:text|source|article|excerpt|material)\b", re.I)
+
+
+def research_note(text: str) -> bool:
+    """The line talks about the writer's material instead of the story."""
+    return bool(RESEARCH_NOTE.search(text))
+
+
 def label_of(text: str) -> str | None:
     """The 'Chapter 5' or 'The payoff:' style label a narration line starts with, or None."""
     m = LABEL.match(text) or STRUCTURE_LABEL.match(text)
@@ -374,7 +405,7 @@ def strip_labels(lines: list[dict], chapters: list[dict]) -> tuple[list[dict], l
 def country_ideas(country: str, signals: list[str], n: int = 4) -> list[str]:
     seen = "\n".join(f"- {s}" for s in signals) or "(no live data)"
     data = _chat(
-        f"You plan original YouTube story videos for a US audience.\nCountry to draw from: {country}\n"
+        f"You plan original YouTube story videos.\nViewers: {audience.for_writer()}\nCountry to draw from: {country}\n"
         f"Popular recent video titles there (for theme signals only; never copy them):\n{seen}\n\n"
         f"Suggest {n} different story topics from {country}: public-domain folk tales and legends, or "
         "well-documented history and mysteries with a surprising twist. Not modern copyrighted stories. "
@@ -746,6 +777,10 @@ REHOOK_RULE = ("Keep the listener asking: at least one line in every five raises
                "'until' (a surprise, a doubt, a choice). ")
 
 
+ENDING_RULE = ("This is the last chapter. Its very last line is the film's own ending: return to one person, place or object from the opening and say in one plain, quiet sentence "
+               "what became of it or why it still matters, so the listener feels it. Use only what the film has already told; no summary, no advice, no stock phrase. ")
+
+
 def hook_fix(lines: list[dict], chapters: list[dict], topic: str, title: str, rules: str, style: str, chat=None) -> tuple[list[dict], list[dict]]:
     """23 Nov 2026: the Maximilian film opened on a birth date and held no question in 89 lines (reviewer warning hook_question). When neither of the
     first two lines asks a question, the writer is asked once for one opening question line, which goes BEFORE the film's first line (nothing written is
@@ -800,6 +835,7 @@ def doc_script(topic: str, facts: str | None = None, grounded: str | None = None
     case = case_rules(topic)
     if case:
         rules += "\n" + case  # an unsolved crime or case: documented facts, attribution, nothing graphic, no accusation (the outline and every chapter share these rules)
+    rules += "\n" + knowledge.brief("documentary")
     draft = _load_draft(topic, grounded or facts)
     if draft:  # a draft written earlier for this topic and these sources waits at its checkpoint: check it, do not write it again
         outline, lines, chapters, rules = draft["outline"], draft["lines"], draft["chapters"], draft.get("rules", rules)
@@ -807,7 +843,7 @@ def doc_script(topic: str, facts: str | None = None, grounded: str | None = None
         print(f"  resuming the saved draft ({len(lines)} lines, check {draft['uses']} of {MAX_DRAFT_USES})")
     else:
         outline = _script_chat(
-            f"Plan a {DOC_MINUTES[0]:g} to {DOC_MINUTES[1]:g} minute YouTube documentary for a US audience.\nTopic: {topic}\nChannel: {nc['name']}\n"
+            f"Plan a {DOC_MINUTES[0]:g} to {DOC_MINUTES[1]:g} minute YouTube documentary.\nViewers: {audience.for_writer()}\nTopic: {topic}\nChannel: {nc['name']}\n"
             f"Style: {nc['style']}\n{rules}\n\nGive {n_chapters} chapters in story order. {DOC_STRUCTURE}"
             "The first sentence is the strangest fact or the central question. Use only what the sources support. "
             "End on the story: no thanks, no subscribe line. "
@@ -825,7 +861,7 @@ def doc_script(topic: str, facts: str | None = None, grounded: str | None = None
                     f"Style: {nc['style']}\n{rules}\n\n",  # the same for every chapter, source article included: sent once as a cache block
                     f"Story so far: {told or '(nothing yet, this is the opening)'}\n\n"
                     f"Write chapter {n}: '{ch.get('title', '')}' - {ch.get('summary', '')}\n"
-                    + (HOOK_RULE if n == 1 else "") + REHOOK_RULE +
+                    + (HOOK_RULE if n == 1 else "") + REHOOK_RULE + (ENDING_RULE + _endings_note("doc") if n == len(outline["chapters"][:n_chapters]) else "") +
                     f"Write {n_lines} narration lines of {line_words(n_chapters, n_lines)[0]} to {line_words(n_chapters, n_lines)[1]} words each. Do not repeat earlier chapters: a name, date or event already told in the story so far is never told again, "
                     "and an opening only teases its payoff in one line, saving the details for the chapter where they belong. "
                     "Never write chapter numbers, headings or phrases like 'this chapter' in a line: every line is story the listener hears. "

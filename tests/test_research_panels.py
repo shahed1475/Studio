@@ -128,7 +128,7 @@ def test_without_a_key_the_panel_shows_the_setup_step_and_opens_settings(app):
     text = b.js("document.getElementById('scomments').innerText")
     assert "One free setup step first" in text and "YouTube Data API key" in text
     b.click("[...document.querySelectorAll('#scomments button')].find(x => x.textContent.includes('Open Settings'))")
-    b.until("location.hash === '#settings' && !!document.getElementById('ytkey')", 10)
+    b.until("location.hash === '#settings' && document.getElementById('ytkey')?.open === true", 10)
     assert "No key saved yet" in b.js("document.getElementById('ytkey').innerText")
     assert b.js("document.getElementById('ytk').type") == "password"
 

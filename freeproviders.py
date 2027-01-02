@@ -1,13 +1,12 @@
 """Free LLM providers asked directly through their OpenAI-compatible APIs (config/freeproviders.json), as more free tiers for llm.py's free path.
 
-A provider is used only when it is enabled in the file AND its key is in the environment (.env): GROQ_API_KEY, and for the optional ones
+A provider is used only when it is enabled in the file AND its key is in the environment (.env) or saved in Settings (llm.free_key): GROQ_API_KEY, and for the optional ones
 CLOUDFLARE_API_TOKEN with CLOUDFLARE_ACCOUNT_ID, or VAAYA_API_KEY. With no key set nothing changes anywhere. Ids look like
-direct:groq/openai/gpt-oss-120b. Keys are read from the environment only, sent only in the Authorization header by llm.py, and taken out of any error text.
+direct:groq/openai/gpt-oss-120b. Keys are sent only in the Authorization header by llm.py, and taken out of any error text.
 
     python freeproviders.py      # which providers are on, which env var each needs, and their free limits
 """
 import json
-import os
 import sys
 from functools import lru_cache
 
@@ -31,9 +30,15 @@ def providers() -> dict:
     return dict(_load())
 
 
+def _env(name: str) -> str:
+    import llm
+
+    return llm.free_key(name) if name else ""
+
+
 def key(name: str) -> str:
     p = _load().get(name) or {}
-    return os.getenv(str(p.get("key_env", "")), "").strip() if p else ""
+    return _env(str(p.get("key_env", ""))) if p else ""
 
 
 def base_url(name: str) -> str | None:
@@ -41,7 +46,7 @@ def base_url(name: str) -> str | None:
     p = _load().get(name) or {}
     url = str(p.get("base_url", ""))
     for var in p.get("url_env") or []:
-        val = os.getenv(var, "").strip()
+        val = _env(var)
         if not val or "/" in val or "?" in val:
             return None
         url = url.replace("{" + var + "}", val)

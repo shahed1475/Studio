@@ -52,6 +52,10 @@ def _validate_optional(data: dict, name: str) -> None:
                 channelwatch.parse_ref(r)
             except ValueError:
                 raise ChannelConfigError(f"{name}: {r!r} is not a YouTube channel (@name, a youtube.com/@name link or a UC... id)") from None
+    nc = data.get("niche", {})
+    if not isinstance(nc, dict) or set(nc) - {"channel_angle", "style", "starter_topics", "search_seeds"} or any(not isinstance(nc.get(k, ""), str) for k in ("channel_angle", "style")) \
+            or any(not isinstance(nc.get(k, []), list) or any(not isinstance(t, str) for t in nc.get(k, [])) for k in ("starter_topics", "search_seeds")):
+        raise ChannelConfigError(f"{name}: 'niche' holds channel_angle and style (texts), starter_topics and search_seeds (lists of texts)")
     if "look" in data and not (isinstance(data["look"], str) and data["look"].strip()):
         raise ChannelConfigError(f"{name}: 'look' must name a look (run.LOOKS)")
     if "name" in data and not (isinstance(data["name"], str) and data["name"].strip()):
@@ -97,6 +101,16 @@ def platforms(profile: dict | None) -> list[dict]:
         return []
     return [{"platform": p, "account": str(c.get("account", "")), "hashtags": list(c.get("hashtags", []))}
             for p, c in sorted((profile.get("platforms") or {}).items()) if c.get("enabled", True)]
+
+
+def niche(profile: dict) -> dict:
+    """What the channel is about, in the shape of niche.json: the writer, the topic finder, the reviewer and the packaging all read it (config.niche)."""
+    nc = profile.get("niche", {})
+    tags = [t for p in platforms(profile) if p["platform"] == "youtube" for t in p["hashtags"]]
+    return {"id": profile["id"], "name": profile.get("name") or profile["id"], "audience": profile["audience"],
+            "style": nc.get("style") or "clear, warm narrator, plain American English, vivid but honest",
+            "channel_angle": nc.get("channel_angle") or f"Well-documented subjects for {profile['audience']}", "hashtags": ["#Shorts", *[t for t in tags if t != "#Shorts"]],
+            "starter_topics": list(nc.get("starter_topics", [])), **({"search_seeds": list(nc["search_seeds"])} if nc.get("search_seeds") else {})}
 
 
 def load(channel_id: str) -> dict:
