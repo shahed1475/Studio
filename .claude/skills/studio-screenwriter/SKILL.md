@@ -18,6 +18,7 @@ Voice, face and body are made from the screenplay, not guessed later. `emotion` 
    - *UGC ad (9:16, 15 to 45 s):* hook in the first 3 seconds (12 words or fewer, no greeting, not the brand name), one specific problem, the product solving it on screen, proof from the brief's claims only, one casual call to action. One creator, talking to camera, as a friend's recommendation.
    - *Cartoon episode (16:9, 1 to 7 min):* cold open on a gag, the star's want clashing with the villain's, two escalations, a low point, a turn the star decides from their own trait, payoff and a button gag. Show, don't tell; short lines in each character's own voice.
    - *Short film (16:9, 2 to 15 min):* three acts (a quarter, a half, a quarter), inciting incident by the first tenth, a climax that forces want against need, subtext instead of named feelings, narration under 15 percent, body language and blocking in every shot.
+   - *Action short (16:9, 45 to 90 s):* open inside the action with a threat, a goal and a clock; few spoken words; cut on movement and name each shot's sound; escalate three times; the reversal turns the hero's plan against them; the climax is won by something planted earlier; end on a button under 8 s. Stylised, never graphic, original characters only. Example: `examples/action-short.screenplay.json`.
 5. **Hand-off:** a finished video's package for the owner's scheduler comes from `postkit.py`; realistic people (short film, UGC ad) are marked for every platform's AI label.
 
 ## Never

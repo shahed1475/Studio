@@ -11,6 +11,7 @@ One JSON record: a cast sheet (id, name, role, fixed `look`, fixed `voice`) and 
 - YouTube's disclosure of realistic altered or synthetic content and automatic labels: support.google.com/youtube/answer/14328491.
 - Cartoon structure (acts ending with the star in trouble, the star's decision drives every turning point, escalation, button gags, character goals that clash with the villain's): awn.com, "The Television Animation Outline"; show-don't-tell action lines, snappy dialogue in each character's voice, character sheets: blog.cg-wire.com/animation-scripts.
 - Short film: three-act proportions, inciting incident, want against need, subtext and on-the-nose dialogue are standard screenwriting practice; the card's numbers (a quarter, a half, a quarter; narration under 15 percent) are guidance the linter warns on, not errors.
+- Action short (added 2 Jan 2027): the cold open, escalation, reversal, planted payoff and button are standard action-sequence craft; the linter warns when speech passes about a quarter of the running time, a shot names no sound, or the button runs past 8 s.
 
 ## Limits
 The linter checks structure, fields, lengths, testimonial wording and numbers the brief did not give. It cannot judge whether a joke is funny, a scene moving or a claim true outside the brief: a person still watches the first videos of each format.
