@@ -84,3 +84,28 @@ def test_a_failed_kokoro_write_leaves_no_half_file(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         v.kokoro_line("hello", tmp_path / "a.wav", model=Fake())
     assert not (tmp_path / "a.wav").exists()
+
+
+
+def test_missing_or_broken_kokoro_model_files_are_reported(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    calls = []
+
+    class Broken:
+        def __init__(self, *a):
+            calls.append(a)
+            raise ValueError("bad onnx")
+
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", types.SimpleNamespace(Kokoro=Broken))
+    monkeypatch.setattr(v, "__file__", str(tmp_path / "voiceengines.py"))
+    with pytest.raises(v.EngineMissing, match="files missing"):
+        v.kokoro_line("hello", tmp_path / "a.wav")
+    assert calls == []
+    root = tmp_path / "models" / "kokoro"
+    root.mkdir(parents=True)
+    (root / "kokoro-v1.0.onnx").write_bytes(b"x")
+    (root / "voices-v1.0.bin").write_bytes(b"x")
+    with pytest.raises(v.EngineMissing, match="could not load"):
+        v.kokoro_line("hello", tmp_path / "a.wav")

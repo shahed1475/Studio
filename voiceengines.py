@@ -130,7 +130,14 @@ def kokoro_line(text: str, out_wav: Path, voice: str = "am_michael", speed: floa
         except ImportError as e:
             raise EngineMissing("kokoro-onnx is not installed (pip install kokoro-onnx soundfile, plus kokoro-v1.0.onnx and voices-v1.0.bin)") from e
         root = Path(__file__).resolve().parent / "models" / "kokoro"
-        model = Kokoro(str(root / "kokoro-v1.0.onnx"), str(root / "voices-v1.0.bin"))
+        files = [root / "kokoro-v1.0.onnx", root / "voices-v1.0.bin"]
+        missing = [f.name for f in files if not f.is_file()]
+        if missing:
+            raise EngineMissing(f"Kokoro model files missing in {root}: {', '.join(missing)}")
+        try:
+            model = Kokoro(*map(str, files))
+        except Exception as e:  # a damaged or wrong-version model file: say which, never a raw stack from the runtime
+            raise EngineMissing(f"Kokoro could not load its model files in {root}: {type(e).__name__}") from e
     samples, rate = model.create(text, voice=voice, speed=speed, lang=lang)
     try:
         import soundfile
