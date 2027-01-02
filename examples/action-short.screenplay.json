@@ -1,0 +1,268 @@
+{
+  "format": "action_short",
+  "title": "Seventeen Seconds",
+  "logline": "At dusk, a rooftop courier has seventeen seconds to get a medical cooler to a helicopter, and a faster rival is closing in.",
+  "aspect": "16:9",
+  "characters": [
+    {
+      "id": "lena",
+      "name": "Lena",
+      "role": "hero",
+      "look": "woman about thirty, athletic, short black hair under a scuffed orange helmet, dark green courier jacket, a white medical cooler strapped to her back, climbing harness with one steel carabiner on the left hip",
+      "voice": "low, steady alto, short breaths, a dry smile in it",
+      "traits": [
+        "calm under pressure",
+        "plans ahead"
+      ]
+    },
+    {
+      "id": "vos",
+      "name": "Vos",
+      "role": "rival",
+      "look": "lean man in his twenties, grey hoodie with the hood up, black fingerless gloves, running shoes with red soles",
+      "voice": "hoarse tenor, urgent, breathless",
+      "traits": [
+        "fast",
+        "desperate"
+      ]
+    },
+    {
+      "id": "medic",
+      "name": "Medic",
+      "role": "support",
+      "look": "woman in her forties, navy flight suit, headset around her neck, standing by a white rescue helicopter on a rooftop pad",
+      "voice": "clear, brisk alto, raised over rotor noise",
+      "traits": [
+        "focused"
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "beat": "cold_open",
+      "place": "flat city rooftops at dusk, water tanks and antennas, a helicopter pad glowing far ahead",
+      "time": "dusk",
+      "mood": "orange sky, long shadows, wind",
+      "shots": [
+        {
+          "camera": "wide",
+          "seconds": 3,
+          "action": "Lena lands a jump between two rooftops, rolls, comes up running with the cooler on her back.",
+          "sound": "feet hit gravel, a low synth pulse starts",
+          "lines": []
+        },
+        {
+          "camera": "insert",
+          "seconds": 2,
+          "action": "Her wrist: a taped digital timer reads 0:17. Her thumb taps the steel carabiner on her hip, checking it.",
+          "sound": "a single tick",
+          "lines": []
+        },
+        {
+          "camera": "close_up",
+          "action": "Lena's eyes lock on the helicopter pad three roofs away.",
+          "sound": "rotor thump in the distance",
+          "lines": [
+            {
+              "speaker": "lena",
+              "text": "Seventeen seconds. Plenty.",
+              "emotion": "determined",
+              "delivery": "soft",
+              "gesture": "tightens the cooler strap with one pull"
+            }
+          ],
+          "seconds": 3
+        },
+        {
+          "camera": "wide",
+          "seconds": 3,
+          "action": "Far ahead, on the helipad, the Medic checks her watch and signals the pilot to start the rotors.",
+          "sound": "the rotor whine climbs",
+          "lines": []
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "beat": "chase",
+      "place": "a rooftop with a long glass skylight and a flag cable strung to the next building",
+      "time": "dusk",
+      "mood": "wind whipping the flag",
+      "shots": [
+        {
+          "camera": "tracking",
+          "seconds": 4,
+          "action": "Behind her, Vos vaults a vent and sprints after her, gaining with every stride.",
+          "sound": "two sets of running feet, the pulse speeds up",
+          "lines": [
+            {
+              "speaker": "vos",
+              "text": "Lena! Give me the box!",
+              "emotion": "angry",
+              "delivery": "shout",
+              "gesture": "reaches out an open hand as he runs"
+            }
+          ]
+        },
+        {
+          "camera": "close_up",
+          "seconds": 3,
+          "action": "Vos runs with his jaw set; on his own wrist a taped timer reads the same 0:12. He is not chasing her for money.",
+          "sound": "his breath, ragged",
+          "lines": []
+        },
+        {
+          "camera": "low_angle",
+          "seconds": 3,
+          "action": "Lena leaps the glass skylight; Vos takes it in one bound right after her.",
+          "sound": "glass creaks under a landing",
+          "lines": []
+        },
+        {
+          "camera": "insert",
+          "seconds": 2,
+          "action": "A taut steel flag cable runs from a pole on this roof across the gap to the helipad building.",
+          "sound": "the cable hums in the wind",
+          "lines": []
+        },
+        {
+          "camera": "over_shoulder",
+          "seconds": 3,
+          "action": "Over Lena's shoulder, the fire escape she planned to drop onto sways, rusted through.",
+          "sound": "metal groans",
+          "lines": []
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "beat": "reversal",
+      "place": "the roof edge above a six-storey drop",
+      "time": "dusk",
+      "mood": "the sun almost gone",
+      "shots": [
+        {
+          "camera": "wide",
+          "seconds": 3,
+          "action": "The fire escape tears off the wall and falls away. Lena skids to a stop at the edge, arms out.",
+          "sound": "a crash far below, the music cuts out",
+          "lines": []
+        },
+        {
+          "camera": "two_shot",
+          "action": "Vos catches up and grabs the cooler strap. Both of them stand braced at the edge, breathing hard.",
+          "sound": "wind, two people breathing",
+          "lines": [
+            {
+              "speaker": "vos",
+              "text": "You can't jump that. Let me try.",
+              "emotion": "worried",
+              "delivery": "fast",
+              "gesture": "pulls the strap, eyes on the gap"
+            }
+          ],
+          "seconds": 4
+        },
+        {
+          "camera": "insert",
+          "seconds": 2,
+          "action": "Lena's timer: 0:06.",
+          "sound": "tick",
+          "lines": []
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "beat": "climax",
+      "place": "the flag pole and the cable over the gap",
+      "time": "dusk",
+      "mood": "blue hour, city lights coming on",
+      "shots": [
+        {
+          "camera": "extreme_close_up",
+          "seconds": 2,
+          "action": "Lena's hand unclips the steel carabiner from her hip and snaps it over the flag cable.",
+          "sound": "a sharp metal click",
+          "lines": []
+        },
+        {
+          "camera": "close_up",
+          "action": "She looks at Vos and lets go of his hand on the strap, almost gently.",
+          "sound": "the pulse returns, rising",
+          "lines": [
+            {
+              "speaker": "lena",
+              "text": "I'm not jumping.",
+              "emotion": "confident",
+              "delivery": "soft",
+              "gesture": "wraps the harness sling around her wrist"
+            }
+          ],
+          "seconds": 3
+        },
+        {
+          "camera": "tracking",
+          "seconds": 4,
+          "action": "She steps off the edge and slides down the cable across the gap, the cooler tight to her back, city lights streaking below.",
+          "sound": "the carabiner screams along the steel",
+          "lines": []
+        },
+        {
+          "camera": "pov",
+          "seconds": 3,
+          "action": "Lena's view down the cable: the helipad rushes up, the Medic stepping back from the edge.",
+          "sound": "wind roar, then the pulse drops out",
+          "lines": []
+        },
+        {
+          "camera": "wide",
+          "seconds": 3,
+          "action": "Lena drops onto the helipad roof, rolls and comes up on her feet beside the helicopter.",
+          "sound": "a heavy landing, rotor roar",
+          "lines": []
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "beat": "button",
+      "place": "rooftop helipad, rotors turning",
+      "time": "night",
+      "mood": "blue light from the helicopter",
+      "shots": [
+        {
+          "camera": "medium",
+          "action": "Lena hands the cooler to the Medic. Her timer beeps 0:01.",
+          "sound": "a single beep under the rotors",
+          "lines": [
+            {
+              "speaker": "medic",
+              "text": "Who's it for?",
+              "emotion": "curious",
+              "delivery": "loud",
+              "gesture": "takes the cooler in both arms"
+            }
+          ],
+          "seconds": 3
+        },
+        {
+          "camera": "pull_out",
+          "seconds": 3,
+          "action": "Across the gap, Vos lowers his hood, sinks to his knees and laughs with relief. Lena points back at him.",
+          "sound": "the rotor wind swells, the music resolves",
+          "lines": [
+            {
+              "speaker": "lena",
+              "text": "His little sister.",
+              "emotion": "tender",
+              "delivery": "normal",
+              "gesture": "points across the gap and smiles"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

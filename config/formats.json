@@ -71,6 +71,29 @@
         "Realistic people are AI-generated: the hand-off marks the film for each platform's AI label; never write a real, living person.",
         "Every line names its speaker, an emotion, a delivery and a gesture."
       ]
+    },
+    "action_short": {
+      "label": "Original action short",
+      "aspect": "16:9",
+      "seconds": [45, 90],
+      "words_per_second": 2.0,
+      "max_line_words": 14,
+      "hook_seconds": 5,
+      "hook_max_words": 12,
+      "max_characters": 4,
+      "max_narration_share": 0.0,
+      "beats": ["cold_open", "chase", "reversal", "climax", "button"],
+      "required_beats": ["cold_open", "reversal", "climax", "button"],
+      "rules": [
+        "Open inside the action: the first shot already has a threat, a goal and a clock; no titles, no setup speech.",
+        "Show, don't tell: only a few short spoken lines in the whole film; sound, gesture and camera carry the story.",
+        "Every shot has one clear action and cuts on movement; vary the size (wide to place, close to feel, insert to show the object that matters).",
+        "Escalate three times: each beat raises the stakes or takes away a way out; the reversal turns the hero's plan against them.",
+        "The climax is won by a choice or a skill planted earlier, never by luck or a rescue.",
+        "End on a button: one image or line that lands the twist in under five seconds.",
+        "Stylised, not graphic: no gore, no weapon aimed at the viewer, no real brands, places or living people; original characters only.",
+        "Every line names its speaker, an emotion, a delivery and a gesture; every shot names its camera, its action and its sound."
+      ]
     }
   }
 }

@@ -202,6 +202,20 @@ def _format_rules(play: dict, fmt: dict, lines: list, brief: dict) -> list[dict]
         emotions = [l[3].get("emotion") for l in lines]
         if len(set(emotions)) < 3:
             out.append(_issue("warn", "emotion", "fewer than three emotions in the whole film: the scenes do not change"))
+    elif name == "action_short":
+        said = sum(len(words(l[3].get("text"))) for l in lines)
+        cap = int(float(fmt.get("seconds", [45, 90])[1]) * 0.5)  # show, don't tell: speech fills at most about a quarter of the running time
+        if said > cap:
+            out.append(_issue("warn", "dialogue", f"{said} spoken words; an action short tells its story in pictures (at most {cap})"))
+        if any(l[3].get("speaker") in ("narrator", "voiceover", "vo") for l in lines):
+            out.append(_issue("warn", "narration", "an action short has no narrator"))
+        for si, scene in enumerate(play.get("scenes") or []):
+            for hi, shot in enumerate(scene.get("shots") or []):
+                if not str(shot.get("sound") or "").strip():
+                    out.append(_issue("warn", f"{scene.get('id') or f's{si + 1}'}.shot{hi + 1}", "no sound: name what we hear (the cut lands on it)"))
+        button = [sh for sc in play.get("scenes") or [] if sc.get("beat") == "button" for sh in sc.get("shots") or []]
+        if button and seconds({"format": name, "scenes": [{"shots": button}]}, fmt) > 8:
+            out.append(_issue("warn", "button", "the button runs longer than 8 s; land the twist fast"))
     return out
 
 

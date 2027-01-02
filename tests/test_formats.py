@@ -15,7 +15,7 @@ def errors(issues):
 
 
 def test_every_card_has_its_parts_and_required_beats_are_beats():
-    assert set(formats.names()) == {"ugc_ad", "cartoon_episode", "short_film"}
+    assert set(formats.names()) == {"ugc_ad", "cartoon_episode", "short_film", "action_short"}
     for name in formats.names():
         c = formats.card(name)
         assert c["aspect"] in ("9:16", "16:9") and c["seconds"][0] < c["seconds"][1] and c["rules"]
@@ -128,3 +128,23 @@ def test_cli_reports_missing_or_broken_input_files(tmp_path, capsys):
     assert formats.main(["lint", str(ROOT / "examples" / "ugc-ad.screenplay.json"), str(broken)]) == 2
     assert formats.main(["prompt", "ugc_ad", str(broken)]) == 2
     assert formats.main(["prompt", "opera"]) == 2 and "unknown format" in capsys.readouterr().out
+
+
+def test_the_action_short_example_passes_with_no_warning():
+    play = json.loads((ROOT / "examples" / "action-short.screenplay.json").read_text())
+    issues = formats.lint(play)
+    assert formats.ok(issues) and not issues, issues
+    assert 45 <= formats.seconds(play) <= 90
+
+
+def test_an_action_short_that_talks_too_much_or_has_no_sound_warns():
+    play = json.loads((ROOT / "examples" / "action-short.screenplay.json").read_text())
+    shot = play["scenes"][0]["shots"][2]
+    shot["lines"][0]["text"] = " ".join(["word"] * 14)
+    for s in play["scenes"]:
+        for sh in s["shots"]:
+            sh.setdefault("lines", [])
+    play["scenes"][1]["shots"][0]["lines"] = [dict(shot["lines"][0], speaker="vos")] * 4
+    del play["scenes"][2]["shots"][0]["sound"]
+    found = " ".join(i["what"] for i in formats.lint(play))
+    assert "tells its story in pictures" in found and "no sound" in found
