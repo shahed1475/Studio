@@ -7,6 +7,7 @@ import autopilot
 import config
 import dashboard
 import run
+import tts
 
 NOW = datetime(2026, 10, 19, 12, 0, tzinfo=timezone.utc)
 CFG = {**autopilot.DEFAULTS, "enabled": True, "prepare_hours": 72,  # four documentary slots are due at the fixed test time
@@ -119,3 +120,26 @@ def test_caption_groups_never_run_wider_than_the_screen():
     assert all(len(" ".join(ws[a:b])) <= tts.MAX_CAPTION_CHARS or b - a == 1 for a, b in spans)
     assert (0, 2) == spans[0]  # "Minos ordered" (13) + "Daedalus" would be 22
     assert tts.caption_spans(["Extraordinarily"]) == [(0, 1)]
+
+
+def _caption_ink_width(ass, tmp_path):
+    """Width in pixels of what libass really draws for the caption at 0.5 s on a 1080x1920 frame, and whether it touches a side."""
+    import subprocess
+
+    from PIL import Image
+
+    (tmp_path / "c.ass").write_text(ass)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=1080x1920:d=1:r=10", "-vf", "ass=c.ass", "-ss", "0.5", "-frames:v", "1", "f.png"],
+                   check=True, cwd=tmp_path)
+    return Image.open(tmp_path / "f.png").convert("L").point(lambda v: 255 if v > 40 else 0).getbbox()
+
+
+@pytest.mark.parametrize("motion", [0, 1])
+def test_a_long_hyphenated_word_stays_inside_the_frame(tmp_path, motion):
+    """2 Jan 2027: "non-English-language" in a real sample Short ran off both sides of the screen."""
+    box = _caption_ink_width(tts._ass([(0.0, 1.0, "non-English-language", 1)], motion), tmp_path)
+    assert box and box[0] >= 40 and box[2] <= 1040
+
+
+def test_a_caption_that_fits_keeps_its_size():
+    assert tts.fit_size("IN THE END", 92) == "" and "\\fs" not in tts._ass([(0.0, 0.5, "hello", 1)], 0).replace("\\fscx", "")

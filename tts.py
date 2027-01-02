@@ -185,13 +185,21 @@ def caption_spans(texts: list[str], limit: int = MAX_CAPTION_CHARS) -> list[tupl
     return spans
 
 
+def fit_size(text: str, size: int, limit: int = MAX_CAPTION_CHARS) -> str:
+    """An ASS size tag that shrinks a caption too long for the width, else "". Only a single long word ("non-English-language") gets here: groups already fit."""
+    return f"\\fs{int(size * limit / len(text))}" if len(text) > limit else ""
+
+
+CAP_RICH, CAP_PLAIN = 92, 96  # caption font sizes of the two styles
+
+
 def _ass_rich(words: list[tuple], pos: str = "bottom") -> str:
     head = (
         "[Script Info]\nScriptType: v4.00+\n"
         f"PlayResX: {config.WIDTH}\nPlayResY: {config.HEIGHT}\nWrapStyle: 2\n\n"
         "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,"
         "BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV\n"
-        f"Style: Cap,DejaVu Sans,92,&H00FFFFFF,&H00000000,&H64000000,1,1,8,2,{8 if pos == 'top' else 2},110,110,{250 if pos == 'top' else 380}\n"
+        f"Style: Cap,DejaVu Sans,{CAP_RICH},&H00FFFFFF,&H00000000,&H64000000,1,1,8,2,{8 if pos == 'top' else 2},110,110,{250 if pos == 'top' else 380}\n"
         f"Style: Hook,DejaVu Sans,104,{ACCENT.replace('&H', '&H00', 1)},&H00000000,&H64000000,1,1,9,3,8,70,70,330\n\n"
         "[Events]\nFormat: Layer,Start,End,Style,Text\n"
     )
@@ -212,13 +220,14 @@ def _ass_rich(words: list[tuple], pos: str = "bottom") -> str:
         found = keywords.kinds([w[2] for w in ws])  # judged on the whole line, so "Hamelin" at the start is not mistaken for a name
         for i, j in caption_spans([w[2] for w in ws]):
             chunk, mark = ws[i:j], keywords.limit(found[i:j], 2)
+            small = fit_size(" ".join(w[2] for w in chunk), CAP_RICH)
             for k, w in enumerate(chunk):
                 nxt = chunk[k + 1][0] if k + 1 < len(chunk) else w[1] + 0.15
                 shown = []
                 for j, c in enumerate(chunk):
                     col = f"\\c{keywords.color(mark[j])}" if mark[j] else ""
                     pop = "\\fscx115\\fscy115\\t(0,110,\\fscx100\\fscy100)" if j == k else ""  # the word being spoken pops
-                    shown.append(f"{{{pop}{col}}}{c[2].upper()}{{\\r}}" if (pop or col) else c[2].upper())
+                    shown.append(f"{{{small}{pop}{col}}}{c[2].upper()}{{\\r}}" if (small or pop or col) else c[2].upper())
                 cap_rows.append([w[0], nxt, " ".join(shown)])
     cap_rows.sort(key=lambda r: r[0])
     for a, b in zip(cap_rows, cap_rows[1:]):  # the last word of a group is held 0.15 s past its end: never into the next group, or the two lines print over each other
@@ -233,7 +242,7 @@ def _ass_plain(words: list[tuple[float, float, str]]) -> str:
         f"PlayResX: {config.WIDTH}\nPlayResY: {config.HEIGHT}\n\n"
         "[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,OutlineColour,BackColour,Bold,"
         "BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV\n"
-        "Style: Cap,DejaVu Sans,96,&H00FFFFFF,&H00000000,&H64000000,1,1,8,2,5,80,80,0\n\n"
+        f"Style: Cap,DejaVu Sans,{CAP_PLAIN},&H00FFFFFF,&H00000000,&H64000000,1,1,8,2,5,80,80,0\n\n"
         "[Events]\nFormat: Layer,Start,End,Style,Text\n"
     )
     rows = []
@@ -241,7 +250,8 @@ def _ass_plain(words: list[tuple[float, float, str]]) -> str:
         chunk = words[i:j]
         end = words[j][0] if j < len(words) else chunk[-1][1] + 0.15
         text = " ".join(w[2] for w in chunk).upper()
-        rows.append(f"Dialogue: 0,{_ts(chunk[0][0])},{_ts(end)},Cap,{text}")
+        small = fit_size(text, CAP_PLAIN)
+        rows.append(f"Dialogue: 0,{_ts(chunk[0][0])},{_ts(end)},Cap,{f'{{{small}}}' if small else ''}{text}")
     return head + "\n".join(rows) + "\n"
 
 
