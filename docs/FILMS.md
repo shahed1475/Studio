@@ -25,7 +25,7 @@ The music follows the story, or you choose one song for the whole film: the Musi
 
 ## What the script writers know (knowledge.py)
 
-Each kind of video has a page in `knowledge/`: movie, cartoon, UGC, documentary, movie explanation and Short. Its craft lines go into every script of that kind. The studio adds two things by itself: the mistakes its checks keep finding, and notes from the articles the page names, one kind a week at most, each kept only when its quote really stands in the article. See it on Videos > Growth under "What the writers know", or with `python run.py knowledge`.
+Each kind of video has a page in `knowledge/`: movie, cartoon, UGC, documentary, movie explanation and Short. Its craft lines go into every script of that kind. The studio adds two things by itself: the mistakes its checks keep finding, and notes from the articles the page names, one kind a week at most, each kept only when its quote really stands in the article. See it on Schedule > Autopilot > Research under "What the writers know", or with `python run.py knowledge`.
 
 ## A classic film explained (filmexplain.py)
 Only a film that is free to use: a public-domain mark at the Internet Archive, 96 years old or more, and a director who died at least 71 years ago. The film's sound is never used. The words are our own commentary, written from Wikipedia and a second source. The pictures are the film's own best moments near the place each line talks about.
