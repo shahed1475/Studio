@@ -321,21 +321,6 @@ def _ass(play: dict, shots: list[dict], size: tuple[int, int], label: str) -> st
     return "\n".join([*head, *rows]) + "\n"
 
 
-def title_card(play: dict, out: Path, size: tuple[int, int]) -> Path:
-    from PIL import Image, ImageDraw, ImageFont
-
-    import thumbnail
-
-    img = Image.new("RGB", size, (7, 10, 20))
-    d = ImageDraw.Draw(img)
-    font = next((getattr(thumbnail, n) for n in ("FONT", "FONT_PATH") if isinstance(getattr(thumbnail, n, None), (str, Path)) and Path(getattr(thumbnail, n)).exists()), None)
-    path = str(font or "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf")
-    f = ImageFont.truetype(path, size[0] // 15)
-    d.text((size[0] / 2, size[1] / 2), str(play.get("title") or ""), font=f, fill=(244, 232, 208), anchor="mm")
-    img.save(out)
-    return out
-
-
 def assemble(play: dict, shots: list[dict], work: Path, out: Path, label: str) -> Path:
     import render
 
@@ -387,7 +372,7 @@ def film(play: dict, out_root: Path | None = None, replace: bool = False, draft:
     if not formats.ok(issues):
         raise ValueError("; ".join(f"{i['where']}: {i['what']}" for i in issues if i["severity"] == "error"))
     folder = (out_root or config.OUT) / (play.get("slug") or numbershort.slug_of(play["title"]))
-    record = folder / "script.json"
+    record = folder / "meta.json"
     if record.exists():
         if not (replace and records.read(folder).get("built_by") == "stage"):
             raise FileExistsError(f"{folder.name} exists (pass --replace to rebuild a film this tool made)")
@@ -412,6 +397,38 @@ def film(play: dict, out_root: Path | None = None, replace: bool = False, draft:
     else:
         records.create(folder, meta)
     return folder
+
+
+KINDS = {"ugc": "ugc_ad", "cartoon": "cartoon_episode", "film": "short_film"}
+
+
+def brief_for(idea: str, kind: str) -> dict:
+    """What the screenplay writer is told: the idea, who watches, and what the 3D stage can draw, so it never asks for a place or a crowd that is not there."""
+    import audience
+
+    places = {"lamp_room": "the lamp room of a lighthouse", "lighthouse": "a cliff with a lighthouse", "boat": "a small boat at sea", "street": "a city street", "room": "a room at home with a desk",
+              "outdoors": "hills and trees"}
+    brief = {"idea": idea, "viewers": audience.for_writer(), "length": "60 to 75 seconds" if kind == "cartoon" else "20 to 35 seconds" if kind == "ugc" else "about two minutes",
+             "can_be_drawn": {"places": [places.get(p["set"], p["set"]) for p in cfg()["places"]], "characters": "one to three people or robots, each with a clear look: age, hair, clothes with colours",
+                              "gestures": sorted(n for n, _ in cfg()["poses"]), "times": ["day", *cfg()["times"]], "weather": "clear or rain"}}
+    if kind == "ugc":
+        brief.update(product=idea, claims=[], fictional_persona=False, note="The presenter is made by a computer and says so on screen. Show what the product does; no personal history, no numbers.")
+    return brief
+
+
+def make(idea: str, kind: str = "cartoon", chat=None) -> Path:
+    """An idea in a few words to a finished held draft: the writer's screenplay, checked by formats.lint, then the film."""
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {', '.join(KINDS)}")
+    if not idea.strip():
+        raise ValueError("say in a few words what the film is about")
+    blender_command(config.ROOT / "scenes" / "run_stage.py")  # no Blender, no model call
+    brief = brief_for(idea.strip(), kind)
+    got = formats.write(KINDS[kind], brief, chat)
+    if not got["ok"]:
+        raise ValueError("the screenplay did not pass its checks: " + "; ".join(i["what"] for i in got["issues"] if i["severity"] == "error")[:400])
+    print(f"Screenplay ready: {got['screenplay'].get('title')}, about {got['seconds']:.0f} seconds. Making voices, then pictures: this takes a while.")
+    return film(got["screenplay"], brief=brief)
 
 
 def main(argv: list[str]) -> int:

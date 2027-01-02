@@ -34,8 +34,8 @@ SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googlea
 JOBS: dict[str, dict] = {}
 JOB_LOCK = threading.Lock()
 YT_STATE = {"connecting": False, "error": ""}
-AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot"}  # jobs that spend the user's AI key
-ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch", "voice"}
+AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot", "stage", "film"}  # jobs that spend the user's AI key
+ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch", "voice", "stage", "film"}
 
 
 # ---------- settings ----------
@@ -494,6 +494,8 @@ def autopilot_view() -> dict:
 def start_job(cmd: str, args: list[str]) -> str:
     if cmd not in ALLOWED_JOBS:
         raise ValueError("unknown job")
+    if cmd == "film" and args[:1] != ["explain"] or cmd == "stage" and (args[:1] + [""])[0] not in ("ugc", "cartoon", "film"):
+        raise ValueError("unknown job")  # from the browser: a film explained, or a 3D film from an idea; never a file name
     if any(j["status"] == "running" for j in JOBS.values()):
         raise RuntimeError("another job is still running")
     import autopilot

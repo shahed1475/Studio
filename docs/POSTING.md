@@ -6,17 +6,19 @@ It is off until you switch it on under **Schedule > Posting**.
 Checked 2 Jan 2027 against docs.postiz.com. Postiz is open source (AGPL-3.0). It needs Docker and about 2 GB of free memory; 8 GB in the PC is better.
 
 ## 1. Start Postiz once
+In the studio's folder on your PC:
 ```bash
-cd ~ && git clone https://github.com/gitroomhq/postiz-docker-compose postiz && cd postiz
+deploy/scheduler.sh
 ```
-Open `docker-compose.yaml` and change every password and `JWT_SECRET` to a long random text of your own (`openssl rand -hex 32` makes one). Then:
+It makes `~/postiz` with its own random passwords, downloads Postiz (a few gigabytes, once) and says **Ready** when it runs. It listens on this PC only. Open http://localhost:4007 and make your account, then close sign-up so nobody else can:
 ```bash
-docker compose up -d
+deploy/scheduler.sh close
 ```
-Open http://localhost:4007 and make your account. Then set `DISABLE_REGISTRATION: 'true'` in the same file and run `docker compose up -d` again, so nobody else can sign up.
+`deploy/scheduler.sh stop` stops it and keeps everything. `deploy/scheduler.sh status` shows if it runs.
 
 ## 2. Connect your accounts
-In Postiz choose **Add channel**. Each platform asks for your own free developer app first; Postiz shows the steps at docs.postiz.com/providers.
+Each platform asks for your own free developer app first; the steps are at docs.postiz.com/providers. Put its two keys in `~/postiz/accounts.env`, run `deploy/scheduler.sh` again, then choose **Add channel** in Postiz.
+- **LinkedIn:** one LinkedIn developer app.
 - **YouTube:** a Google Cloud project with the YouTube Data API on.
 - **Facebook and Instagram:** one Meta app. Facebook posts to a Page. Instagram needs a professional account.
 - **TikTok:** a TikTok developer app. TikTok keeps posts private until it has reviewed the app. It also needs an https address, so connect it last.

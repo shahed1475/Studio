@@ -37,6 +37,7 @@
   python run.py space [--clean] [--days N]   what each folder takes; --clean removes set-aside videos, cache and old hand-off packages
   python run.py fetch TASK       the download agent: e.g. fetch "8 clips of northern lights" -> licensed files and credits in library/
   python run.py film search WORDS | film make ID | film explain ID [--long] | film export NAME   public-domain films for the movie channel (films/)
+  python run.py stage ugc|cartoon|film "IDEA"   a 3D film with its own characters, voices and music, drawn on this PC (stage.py)
   python run.py profiles       the channels (config/channels/) and the platforms each posts to
   python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<channel>/<time>_<name>/)
   python run.py list             show videos and their status
@@ -1675,6 +1676,18 @@ def main() -> None:
         key = llm.api_key()
         out = dailyreport.run(credit=risk.credit_left(key) if key else None)
         print(out.get("text") if out.get("written") else "today's report was already written")
+    elif a[0] == "stage":  # a 3D film from an idea (stage.py): stage ugc|cartoon|film "IDEA", or stage FILE.json
+        import stage
+
+        try:
+            if len(a) > 1 and a[1].endswith(".json"):
+                print("Draft ready, waiting for you:", stage.film(json.loads(Path(a[1]).read_text()), replace="--replace" in a))
+            elif len(a) > 2:
+                print("Draft ready, waiting for you:", stage.make(" ".join(a[2:]), a[1]))
+            else:
+                raise SystemExit('stage ugc|cartoon|film "IDEA" | stage SCREENPLAY.json [--replace]')
+        except (ValueError, FileExistsError, FileNotFoundError) as e:
+            raise SystemExit(f"Not made: {e}") from None
     elif a[0] == "voice":
         cmd_voice(a[1:])
     elif a[0] == "post":

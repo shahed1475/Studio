@@ -1013,6 +1013,14 @@ function create(m){
     <div class="panel choice">${ico("film-strip","lg")}<h2>Documentary</h2><p>Widescreen, around five minutes, archive images and chapters. Takes a while to render.</p><button class="btn" ${busy?"disabled":""} aria-label="Create documentary video" onclick="job('doc')">Create video</button></div>
     <div class="panel choice">${ico("lightning","lg")}<h2>Short</h2><p>Vertical, under a minute, with captions over stock footage.</p><button class="btn quiet" ${busy?"disabled":""} aria-label="Create Short video" onclick="job('make')">Create Short</button></div>
   </div>
+  ${S.tenant?"":`<div class="sec"><h2>From your idea</h2><p class="sub">Each one comes back as a draft on hold. Nothing is posted.</p><div class="panel pad stack" style="gap:12px">
+    <label for="idea">What is it about?</label><input id="idea" maxlength="300" oninput="editing=true" placeholder="A little robot keeps a lighthouse lit for one last boat">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" ${busy?"disabled":""} onclick="idea('stage','cartoon')">3D film, 1 minute</button><button class="btn quiet" ${busy?"disabled":""} onclick="idea('stage','ugc')">UGC video</button></div>
+    <p class="help">A computer-made presenter or cast, with original voices and music. Without a graphics card, drawing takes about 30 minutes for each half minute of film. A UGC video carries an AI label.</p></div></div>
+  <div class="sec"><h2>Explain a classic film</h2><p class="sub">Films that are free to use, from the Internet Archive. Find one at <a href="https://archive.org/details/silent_films" target="_blank" rel="noopener">archive.org</a> and paste its address.</p><div class="panel pad stack" style="gap:12px">
+    <label for="filmid">Film address</label><input id="filmid" maxlength="300" oninput="editing=true" placeholder="https://archive.org/details/...">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" ${busy?"disabled":""} onclick="idea('film','short')">Short</button><button class="btn quiet" ${busy?"disabled":""} onclick="idea('film','long')">4 minute video</button></div>
+    <p class="help">The studio stops if the film is not free to use in the US, or if its director died less than 71 years ago (the rule in Europe). If that year is unknown, the draft says so.</p></div></div>`}
   ${busy?`<div class="panel pad" style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="dot-live on"></span><div class="grow"><b>Creating a video now</b><div class="mute">One at a time. Watch it on the Live page, or stop it here.</div></div><button type="button" class="btn quiet sm" onclick="go('live')">Watch</button>${stopBtn(running().id)}</div>`:capNote()}
   <div class="sec"><h2>Topic queue</h2>
     <div class="panel">
@@ -1027,6 +1035,14 @@ function create(m){
         <button class="btn quiet sm" ${busy?"disabled":""} onclick="makeTopic(${i},'make')">Short</button>
         <button class="btn danger sm" aria-label="Remove topic" onclick="rmTopic(${i})">${ico("trash")}</button></div>`).join("")}</div>`:empty("queue","The queue is empty","Type a topic above, or press Suggest 10 and the writer will propose some.")}
     </div></div>`;
+}
+function idea(cmd,kind){  // the two boxes under the formats: a 3D film from an idea, or a free-to-use film explained
+  const el=document.getElementById(cmd==="stage"?"idea":"filmid"),v=el.value.trim();
+  if(!v){toast(cmd==="stage"?"Say what it is about first":"Paste the film's address first");el.focus();return}
+  if(cmd==="stage"){editing=false;return job("stage",[kind,v])}
+  const id=(v.match(/^(?:https?:\/\/(?:www\.)?archive\.org\/(?:details|download)\/)?([A-Za-z0-9._-]+)/)||[])[1];
+  if(!id||/^https?$/.test(id)){toast("That is not an archive.org film address");el.focus();return}
+  editing=false;job("film",["explain",id,...(kind==="long"?["--long"]:[])]);
 }
 async function addTopic(){const i=document.getElementById("nt");if(!i.value.trim())return toast("Type a topic first");await api("/api/queue/add",{topic:i.value});refresh(true)}
 async function rmTopic(i){await api("/api/queue/remove",{index:i});refresh(true)}
