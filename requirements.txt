@@ -7,5 +7,6 @@ Pillow>=10.0
 pytest>=8.0
 PyYAML>=6.0  # tests/test_deploy_local.py reads deploy/home-compose.yml
 numpy>=1.26  # depth maps for camera motion (depth.py); the studio works without them, with approximate depth
-onnxruntime>=1.18
+onnxruntime>=1.20
+kokoro-onnx>=0.7,<1  # the narration voice that runs on this PC (localvoice.py, 2 Jan 2027); its model is downloaded once by `run.py voice setup`
 anthropic>=1.17,<2  # the official SDK for the owner's Anthropic key (llm.py only, 30 Nov 2026, owner approved)

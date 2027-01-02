@@ -34,7 +34,7 @@ JOBS: dict[str, dict] = {}
 JOB_LOCK = threading.Lock()
 YT_STATE = {"connecting": False, "error": ""}
 AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot"}  # jobs that spend the user's AI key
-ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch"}
+ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch", "voice"}
 
 
 # ---------- settings ----------
@@ -967,6 +967,8 @@ class H(BaseHTTPRequestHandler):
             self.serve_footage(u.path[len("/footage/file/"):])
         elif u.path == "/api/state":
             self.send_json(state())
+        elif u.path == "/api/voice":
+            self.send_json(__import__("localvoice").view())
         elif u.path == "/api/channelauto":
             if __import__("tenantmode").is_tenant():
                 return self.send_json({"error": "only in the owner's studio"}, 404)
@@ -1188,6 +1190,17 @@ class H(BaseHTTPRequestHandler):
     def route(self, path, b):
         if path.startswith("/api/posting/"):  # the owner's own scheduler (posting.py): off until they save a key and switch it on
             return posting_route(path, b)
+        if path == "/api/voice":
+            import localvoice
+
+            if b.get("engine") not in localvoice.ENGINES:
+                raise ValueError("choose one of the two voices")
+            if b["engine"] == "kokoro" and not localvoice.installed():
+                raise ValueError("download the voice first")
+            st = load_settings()
+            st["voice_engine"] = b["engine"]
+            save_settings(st)
+            return localvoice.view()
         if path.startswith("/api/channelauto/"):  # each channel's own share of Autopilot (channelauto.py)
             return channelauto_route(path, b)
         if path.startswith("/api/desk/"):  # the owner's task bar and standing advice (ownerdesk.py): notes and advice only, never a switch

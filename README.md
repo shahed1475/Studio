@@ -3,7 +3,7 @@
 Studio researches, writes, voices, illustrates, renders and reviews videos, then hands each finished video to your own publishing platform. It never posts anything itself. A free scheduler on your own PC can do that part: [docs/POSTING.md](docs/POSTING.md).
 
 - **Script:** OpenRouter models (free ones first), grounded in Wikipedia, with a claim ledger and a separate fact-check model.
-- **Voice:** edge-tts with word-timed captions.
+- **Voice:** edge-tts with word-timed captions. A second free voice (Kokoro) runs on the PC itself and takes over when the online one stops: Settings > Voice, or `python run.py voice setup` once.
 - **Pictures and footage:** public domain, CC0, CC BY, CC BY-SA, NASA and Pixabay only (`licences.py`), each with its credit. AI pictures only where nothing real fits.
 - **Render:** ffmpeg on the CPU, so no GPU is needed.
 - **Hand-off:** `handoff/<channel>/<time>_<slug>/` holds the video, thumbnail, captions and `post.json`. That file has the title, the description with credits, and per platform whether the video fits plus a caption cut to size.
