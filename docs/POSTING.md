@@ -41,4 +41,6 @@ By hand: `python run.py post` lists the videos and where each one is; `python ru
 What each platform is sent is in `config/posting.json`; the code is `posting.py`.
 
 ## Another scheduler
-Buffer's free plan (3 channels, 10 posts waiting in each) also has an API. Any other tool can read the packages itself: see [HANDOFF.md](HANDOFF.md).
+**Buffer** is the second choice, and the studio has its own page for it: **Schedule > Buffer**. It posts approved Shorts to TikTok and Instagram through one or more free Buffer accounts (3 channels, 10 waiting posts in each). It is off until you switch it on, and only the channels you tick get anything. Nothing to install, but it is not open source. Do not tick the same channel in Postiz and in Buffer: it would get each video twice.
+
+Any other tool can read the packages itself: see [HANDOFF.md](HANDOFF.md).

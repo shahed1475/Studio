@@ -22,6 +22,7 @@ AGENTS = {
     "publisher": {"skill": "studio-handoff", "job": None, "cmds": ["export", "schedule"], "hands_to": ["recheck", "health"]},
     "recheck": {"skill": "studio-fixer", "job": "recheck", "cmds": ["recheck"], "hands_to": ["guardian"]},
     "titletest": {"skill": "studio-packaging", "job": "titletest", "cmds": ["titletest"], "hands_to": ["reporter"]},
+    "social": {"skill": "studio-handoff", "job": "social", "cmds": ["social"], "hands_to": ["reporter"]},
     "guardian": {"skill": "studio-channel-guardian", "job": "guardian", "cmds": ["guardian"], "hands_to": ["autopilot"]},
     "health": {"skill": "studio-health-report", "job": "health", "cmds": ["health"], "hands_to": ["guardian", "reporter"]},
     "reporter": {"skill": "studio-health-report", "job": "report", "cmds": ["report"], "hands_to": []},

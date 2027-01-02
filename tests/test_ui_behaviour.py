@@ -325,3 +325,73 @@ def test_settings_does_not_ask_for_a_pexels_key(app):
     assert b.js("document.getElementById('pk')") is None
     b.js("document.querySelectorAll('.fold').forEach(d => d.open = true)")
     assert "Not used" in b.js("document.body.innerText")
+
+
+def test_social_page_adds_an_account_with_nothing_ticked(app, tmp_path, monkeypatch):
+    """25 Dec 2026: the Social page. A fake Buffer stands in; a new account ticks no channel, posting starts off, and the key never reaches the page."""
+    import socialaccounts
+    import socialqueue
+
+    class Buffer:
+        def __init__(self, key):
+            pass
+
+        def organizations(self):
+            return ["o"]
+
+        def channels(self, org):
+            return [{"id": "tt", "displayName": "sleeping", "service": "tiktok"}, {"id": "fb", "displayName": "page", "service": "facebook"}]
+
+    monkeypatch.setattr(socialqueue, "OUT", tmp_path / "out")
+    add = socialaccounts.add
+    monkeypatch.setattr(socialaccounts, "add", lambda name, key: add(name, key, Buffer))
+    b, url = app
+    b.open(url + "/#social")
+    b.until("!!document.getElementById('soc_key')")
+    b.js("document.getElementById('soc_name').value='Story';document.getElementById('soc_key').value='browser-test-key-123456'")
+    b.click("[...document.querySelectorAll('#main button')].find(x=>x.textContent==='Add account')")
+    b.until("document.querySelectorAll('#main input[type=checkbox]').length === 1")
+    assert b.js("document.querySelector('#main input[type=checkbox]').checked") is False
+    assert b.js("document.getElementById('main').textContent.includes('Posting is off')")
+    b.click("document.querySelector('#main input[type=checkbox]')")
+    b.until("document.querySelector('#main input[type=checkbox]').checked && !document.activeElement.closest('#main input')")
+    assert socialaccounts.load()["accounts"][0]["channels"][0]["on"] is True
+    assert "browser-test-key" not in b.js("document.documentElement.innerHTML")
+    assert b.errors() in ("[]", [])
+
+
+def test_social_page_plans_an_own_post_and_shows_it_in_the_month_and_week(app, tmp_path, monkeypatch):
+    """25 Dec 2026: the owner's own video goes up through the page, waits (posting off) and can be cancelled."""
+    import socialaccounts
+    import socialown
+    import socialqueue
+
+    class Buffer:
+        def __init__(self, key):
+            pass
+
+        def organizations(self):
+            return ["o"]
+
+        def channels(self, org):
+            return [{"id": "tt", "displayName": "sleeping", "service": "tiktok"}]
+
+    monkeypatch.setattr(socialqueue, "OUT", tmp_path / "out")
+    acc = socialaccounts.add("Story", "browser-test-key-123456", Buffer)
+    socialaccounts.set_channel(acc["id"], "tt", True, "09:00,18:00")
+    b, url = app
+    b.open(url + "/#social")
+    b.until("!!document.getElementById('soc_file')")
+    b.js("const t=new DataTransfer();t.items.add(new File([new Uint8Array([0,0,0,24,102,116,121,112,109,112,52,50])],'a.mp4',{type:'video/mp4'}));"
+         "document.getElementById('soc_file').files=t.files;document.getElementById('soc_caption').value='My clip';"
+         "const d=new Date(Date.now()+5*3600e3);document.getElementById('soc_when').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)")
+    b.click("document.getElementById('soc_go')")
+    b.until("document.getElementById('soc_cal').textContent.includes('Waiting')")
+    assert [i["caption"] for i in socialown.items()] == ["My clip"]
+    assert b.js("document.querySelectorAll('.socchip').length") >= 1
+    b.click("document.getElementById('soc_week')")
+    b.until("document.getElementById('soc_title').textContent.startsWith('Week of')")
+    assert b.js("document.querySelectorAll('.socday').length") == 7
+    b.click("[...document.querySelectorAll('#soc_cal button')].find(x=>x.textContent==='Cancel')")
+    b.until("!document.getElementById('soc_cal').textContent.includes('My clip')")
+    assert socialown.items() == []

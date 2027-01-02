@@ -93,10 +93,12 @@ JUDGE_CACHE = config.ROOT / "data" / "image_judge.json"
 
 def cached_judge(topic: str, ask):
     """Wrap a model check ("which of these picture titles show the subject?") so every title is judged once per topic.
-    ask(titles) returns the titles to keep and may raise; a failed check keeps everything and is not remembered."""
+    ask(titles) returns the titles to keep and may raise; a failed check is not remembered. It returns everything, sets judge.failed, and lists in
+    judge.approved the titles an earlier call had approved: a picture finder takes only those (25 Dec 2026)."""
     key = hashlib.md5(topic.lower().encode()).hexdigest()[:10]
 
     def judge(titles: list[str]) -> list[str]:
+        judge.failed, judge.approved = False, []
         try:
             cache = json.loads(JUDGE_CACHE.read_text())
         except (OSError, ValueError):
@@ -107,6 +109,7 @@ def cached_judge(topic: str, ask):
             try:
                 kept = set(ask(new))
             except Exception:
+                judge.failed, judge.approved = True, [t for t in titles if known.get(t)]
                 return list(titles)
             known.update({t: t in kept for t in new})
             cache[key] = known
@@ -203,6 +206,8 @@ def images_for(query: str, anchors: list[str] | None = None, limit: int = 1, ski
         if judge and cands:  # a name match is not enough: "Apollo" also names a moon mission
             labels = {c[0]: f"{c[0]} | {' '.join(re.sub(r'<[^>]+>', ' ', c[3].get('Categories', {}).get('value', '')).split())[:140]}" for c in cands}  # a bare file name can be a ride or a brand; the categories tell
             keep = set(judge(list(labels.values())))
+            if getattr(judge, "failed", False):
+                keep = set(judge.approved)  # unjudged pictures are not used: the scene is drawn instead
             cands = [c for c in cands if labels[c[0]] in keep]
         for title, page, info, meta in cands:
             key = hashlib.md5(info["thumburl"].encode()).hexdigest()[:12]
