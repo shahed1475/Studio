@@ -124,3 +124,27 @@ def test_the_browser_can_start_only_these_makers():
     for cmd, args in (("stage", ["x.json"]), ("stage", []), ("film", ["make", "x"]), ("film", ["export", "x"]), ("film", [])):
         with pytest.raises(ValueError, match="unknown job"):
             dashboard.start_job(cmd, args)
+
+
+def test_a_cast_does_not_share_one_voice_and_every_voice_exists():
+    cast = [{"id": n, "voice": "calm woman"} for n in "abc"] + [{"id": n, "voice": "friendly"} for n in "de"] + [{"id": "m", "voice": "old man"}, {"id": "v", "role": "villain", "voice": "cold"}]
+    got = stage.voices(cast)
+    assert len({v["voice"] for v in got.values()}) == len(cast) and got["a"]["voice"] == stage.voice(cast[0])["voice"] and got == stage.voices(copy.deepcopy(cast))
+    for v in [*stage.cfg()["voices"], stage.cfg()["default_voice"]]:
+        for name, edge in [(v["voice"], v["edge"]), *v.get("also", [])]:
+            assert name[:3] in ("af_", "am_", "bf_", "bm_") and edge.startswith(("en-US-", "en-GB-")) and edge.endswith("Neural")
+
+
+def test_one_song_can_be_chosen_for_the_whole_film(monkeypatch):
+    assert len(stage.songs()) >= 12 and all(label for _, label in stage.songs())
+    for name, _ in stage.songs():
+        x = score.music([(name, 3.0)], stage.cfg()["music"], 3)
+        assert 0.05 < np.abs(x).max() <= 1.0
+    assert stage.song({}) == "" and stage.song({"music": "funny"}) == "funny"
+    monkeypatch.setattr(stage, "blender_command", lambda script: ["fake"])
+    made = []
+    monkeypatch.setattr(stage, "film", lambda play, **k: made.append(play) or Path("x"))
+    with pytest.raises(ValueError, match="no song"):
+        stage.make("a lamp", "ugc", lambda p: pytest.fail("the model was asked"), music="../x")
+    stage.make("a lamp", "ugc", lambda p: copy.deepcopy(PLAYS["ugc-ad"]), music="light")
+    assert made[0]["music"] == "light"

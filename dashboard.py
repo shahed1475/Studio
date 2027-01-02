@@ -238,7 +238,7 @@ def autopilot_cfg() -> dict:
 def state() -> dict:
     vids = videos()
     return {
-        "videos": vids, "queue": queue(), "niche": config.niche(),
+        "videos": vids, "queue": queue(), "songs": __import__("stage").songs(), "niche": config.niche(),
         "counts": {k: sum(v["state"] == k for v in vids) for k in ("needs review", "approved", "uploaded")},
         "health": {
             "ollama": writer_status()[0], "model": writer_status()[1], "ffmpeg": bool(shutil.which("ffmpeg")),

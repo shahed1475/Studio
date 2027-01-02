@@ -37,7 +37,7 @@
   python run.py space [--clean] [--days N]   what each folder takes; --clean removes set-aside videos, cache and old hand-off packages
   python run.py fetch TASK       the download agent: e.g. fetch "8 clips of northern lights" -> licensed files and credits in library/
   python run.py film search WORDS | film make ID | film explain ID [--long] | film export NAME   public-domain films for the movie channel (films/)
-  python run.py stage ugc|cartoon|film "IDEA"   a 3D film with its own characters, voices and music, drawn on this PC (stage.py)
+  python run.py stage ugc|cartoon|film "IDEA" [--music=SONG]   a 3D film with its own characters, voices and music, drawn on this PC (stage.py)
   python run.py profiles       the channels (config/channels/) and the platforms each posts to
   python run.py export NAME [--force]  hand an approved video to your publishing platform (handoff/<channel>/<time>_<name>/)
   python run.py list             show videos and their status
@@ -70,6 +70,7 @@ Repairs and owner commands:
 Growth and research:
   python run.py growthdata       our own numbers from the Analytics and Reporting APIs (read-only)
   python run.py diagnose         one main problem per video, owner tasks only
+  python run.py knowledge [study KIND | forget KIND]   what the script writers know for each kind of video, and what they learned (knowledge.py)
   python run.py learn            the weekly report from our own numbers
   python run.py audit-queue      rank and check the topic queue
   python run.py tidy-strategies  tidy the growth agent's strategy list
@@ -1583,6 +1584,9 @@ def main() -> None:
 
         out = learner.run()
         print(json.dumps(out, indent=2))
+        import knowledge
+
+        print("knowledge:", knowledge.keep_up() or "nothing to read this week")
         print(learner.latest_summary(dt.datetime.now(dt.timezone.utc), lines=40))
     elif a[0] == "policy":  # YouTube rule-page changes and the hold on scheduling and uploads (the owner releases it)
         import policyclass
@@ -1694,11 +1698,18 @@ def main() -> None:
             if len(a) > 1 and a[1].endswith(".json"):
                 print("Draft ready, waiting for you:", stage.film(json.loads(Path(a[1]).read_text()), replace="--replace" in a))
             elif len(a) > 2:
-                print("Draft ready, waiting for you:", stage.make(" ".join(a[2:]), a[1]))
+                print("Draft ready, waiting for you:", stage.make(" ".join(x for x in a[2:] if not x.startswith("--music=")), a[1], music=next((x[8:] for x in a[2:] if x.startswith("--music=")), "")))
             else:
-                raise SystemExit('stage ugc|cartoon|film "IDEA" | stage SCREENPLAY.json [--replace]')
+                raise SystemExit('stage ugc|cartoon|film "IDEA" [--music=SONG] | stage SCREENPLAY.json [--replace]')
         except (ValueError, FileExistsError, FileNotFoundError) as e:
             raise SystemExit(f"Not made: {e}") from None
+    elif a[0] == "knowledge":  # what the script writers know and learned (knowledge.py)
+        import knowledge
+
+        try:
+            print(knowledge.command(a[1:]))
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
     elif a[0] == "voice":
         cmd_voice(a[1:])
     elif a[0] == "post":

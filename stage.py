@@ -72,13 +72,23 @@ def figure(c: dict) -> dict:
     return {**out, **(c.get("figure") or {})}
 
 
-def voice(c: dict) -> dict:
-    """The character's fixed voice: the first entry whose word its voice, role or look uses."""
-    for text in (str(c.get("voice") or ""), f"{c.get('role') or ''} {c.get('look') or ''}"):
-        for v in cfg()["voices"]:
-            if any(has(text, w) for w in v["words"]):
-                return v
-    return cfg()["default_voice"]
+def voice(c: dict, taken: set | None = None) -> dict:
+    """The character's fixed voice: the first entry whose word its voice, role or look uses. With `taken`, a voice another character has is swapped for a like one (`also`)."""
+    k = cfg()
+    got = next((v for text in (str(c.get("voice") or ""), f"{c.get('role') or ''} {c.get('look') or ''}") for v in k["voices"] if any(has(text, w) for w in v["words"])), k["default_voice"])
+    if taken is None:
+        return got
+    for name, edge in [(got["voice"], got["edge"]), *got.get("also", [])]:
+        if name not in taken:
+            taken.add(name)
+            return got if name == got["voice"] else {**got, "voice": name, "edge": edge}
+    return got
+
+
+def voices(characters: list[dict]) -> dict:
+    """{id: voice} for a whole cast, in the order of the cast sheet: two people of the same kind do not sound the same."""
+    taken: set = set()
+    return {c["id"]: voice(c, taken) for c in characters}
 
 
 def pose(text: str) -> str:
@@ -154,7 +164,8 @@ def plan(play: dict, work: Path, say=_say) -> list[dict]:
     """Every shot with its length, sound and everything Blender needs. Makes the voices (kept by their words, so a second run costs nothing)."""
     import checkpoint
 
-    cast = {c["id"]: {"figure": figure(c), "voice": voice(c), "name": c.get("name", ""), "role": str(c.get("role") or "")} for c in play["characters"]}
+    sound = voices(play["characters"])
+    cast = {c["id"]: {"figure": figure(c), "voice": sound[c["id"]], "name": c.get("name", ""), "role": str(c.get("role") or "")} for c in play["characters"]}
     w, h = SIZES.get(play.get("aspect") or formats.card(play["format"])["aspect"], SIZES["16:9"])
     (work / "voice").mkdir(parents=True, exist_ok=True)
     shots, clock = [], 0.0
@@ -246,6 +257,19 @@ def draw(shots: list[dict], work: Path, only_middle: bool = False, run=subproces
 
 
 # ---- sound
+def songs() -> list[list[str]]:
+    """[[name, what it is for], ...] the owner can choose from, for the whole film."""
+    return [[name, m["label"]] for name, m in cfg()["music"].items() if m.get("label")]
+
+
+def song(play: dict) -> str:
+    """The film's one chosen song, or "" when the music follows the story."""
+    name = str(play.get("music") or "")
+    if name and name not in dict(songs()):
+        raise ValueError(f"no song called {name!r}; choose one of {', '.join(n for n, _ in songs())}")
+    return name
+
+
 def soundtrack(play: dict, shots: list[dict], out: Path, seed: int) -> Path:
     """Voices over music and weather; the music steps back while someone speaks."""
     total = shots[-1]["start"] + shots[-1]["secs"]
@@ -257,7 +281,7 @@ def soundtrack(play: dict, shots: list[dict], out: Path, seed: int) -> Path:
             a = int((s["start"] + v["at"]) * score.HZ)
             x = v["samples"][: n - a]
             said[a:a + len(x)] += x[:, None]
-        mood = k["moods"].get(s["beat"], "gentle")
+        mood = song(play) or k["moods"].get(s["beat"], "gentle")
         if parts and parts[-1][0] == mood:
             parts[-1][1] += s["secs"]
         else:
@@ -416,19 +440,20 @@ def brief_for(idea: str, kind: str) -> dict:
     return brief
 
 
-def make(idea: str, kind: str = "cartoon", chat=None) -> Path:
+def make(idea: str, kind: str = "cartoon", chat=None, music: str = "") -> Path:
     """An idea in a few words to a finished held draft: the writer's screenplay, checked by formats.lint, then the film."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     if not idea.strip():
         raise ValueError("say in a few words what the film is about")
+    song({"music": music})  # a song nobody has stops here, before any model call
     blender_command(config.ROOT / "scenes" / "run_stage.py")  # no Blender, no model call
     brief = brief_for(idea.strip(), kind)
     got = formats.write(KINDS[kind], brief, chat)
     if not got["ok"]:
         raise ValueError("the screenplay did not pass its checks: " + "; ".join(i["what"] for i in got["issues"] if i["severity"] == "error")[:400])
     print(f"Screenplay ready: {got['screenplay'].get('title')}, about {got['seconds']:.0f} seconds. Making voices, then pictures: this takes a while.")
-    return film(got["screenplay"], brief=brief)
+    return film({**got["screenplay"], "music": music}, brief=brief)
 
 
 def main(argv: list[str]) -> int:

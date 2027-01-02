@@ -1082,7 +1082,8 @@ function create(m){
   </div>
   ${S.tenant?"":`<div class="sec"><h2>From your idea</h2><p class="sub">Each one comes back as a draft on hold. Nothing is posted.</p><div class="panel pad stack" style="gap:12px">
     <label for="idea">What is it about?</label><input id="idea" maxlength="300" oninput="editing=true" placeholder="A little robot keeps a lighthouse lit for one last boat">
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" ${busy?"disabled":""} onclick="idea('stage','cartoon')">3D film, 1 minute</button><button class="btn quiet" ${busy?"disabled":""} onclick="idea('stage','ugc')">UGC video</button></div>
+    <label for="song">Music</label><select id="song" onchange="editing=true"><option value="">Follow the story</option>${(S.songs||[]).map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" ${busy?"disabled":""} onclick="idea('stage','cartoon')">Cartoon, 1 minute</button><button class="btn quiet" ${busy?"disabled":""} onclick="idea('stage','film')">Movie, 2 minutes</button><button class="btn quiet" ${busy?"disabled":""} onclick="idea('stage','ugc')">UGC video</button></div>
     <p class="help">A computer-made presenter or cast, with original voices and music. Without a graphics card, drawing takes about 30 minutes for each half minute of film. A UGC video carries an AI label.</p></div></div>
   <div class="sec"><h2>Explain a classic film</h2><p class="sub">Films that are free to use, from the Internet Archive. Find one at <a href="https://archive.org/details/silent_films" target="_blank" rel="noopener">archive.org</a> and paste its address.</p><div class="panel pad stack" style="gap:12px">
     <label for="filmid">Film address</label><input id="filmid" maxlength="300" oninput="editing=true" placeholder="https://archive.org/details/...">
@@ -1106,7 +1107,7 @@ function create(m){
 function idea(cmd,kind){  // the two boxes under the formats: a 3D film from an idea, or a free-to-use film explained
   const el=document.getElementById(cmd==="stage"?"idea":"filmid"),v=el.value.trim();
   if(!v){toast(cmd==="stage"?"Say what it is about first":"Paste the film's address first");el.focus();return}
-  if(cmd==="stage"){editing=false;return job("stage",[kind,v])}
+  if(cmd==="stage"){editing=false;const s=document.getElementById("song").value;return job("stage",[kind,v,...(s?["--music="+s]:[])])}
   const id=(v.match(/^(?:https?:\/\/(?:www\.)?archive\.org\/(?:details|download)\/)?([A-Za-z0-9._-]+)/)||[])[1];
   if(!id||/^https?$/.test(id)){toast("That is not an archive.org film address");el.focus();return}
   editing=false;job("film",["explain",id,...(kind==="long"?["--long"]:[])]);
@@ -1197,7 +1198,8 @@ async function autopilot(m){
       const pol=(G.policy_recent||[]).map(p=>`<div class="mute">${esc((p.at||"").slice(0,10))} ${esc(p.severity)} ${esc(p.page)}: ${esc(p.summary||"")}</div>`).join("");
       return hold+head+(dx?`<div class="rows">${dx}</div>`:`<div class="pad mute">No diagnosis yet: a video is looked at 2 and 7 days after it goes public, and only when it has enough views.</div>`)
         +`<div class="pad mute" style="border-top:1px solid var(--line)">${notes.join("<br>")}</div>`+(pol?`<div class="pad" style="border-top:1px solid var(--line)"><b>Recent rule-page changes</b>${pol}</div>`:"")
-        +(G.report?`<div class="pad" style="border-top:1px solid var(--line)"><b>This week's report</b><pre class="mono" style="white-space:pre-wrap;margin:8px 0 0">${esc(G.report)}</pre></div>`:`<div class="pad mute" style="border-top:1px solid var(--line)">The weekly report is written on Mondays.</div>`);})()}
+        +(G.report?`<div class="pad" style="border-top:1px solid var(--line)"><b>This week's report</b><pre class="mono" style="white-space:pre-wrap;margin:8px 0 0">${esc(G.report)}</pre></div>`:`<div class="pad mute" style="border-top:1px solid var(--line)">The weekly report is written on Mondays.</div>`)
+        +((G.knowledge||[]).length?`<details class="pad" style="border-top:1px solid var(--line)"><summary><b>What the writers know</b></summary><p class="help">The craft lines are in the knowledge folder. The studio adds what its checks and its reading teach it.</p>${G.knowledge.map(k=>`<div style="margin-top:10px"><b>${esc(k.kind.replace(/_/g," "))}</b> <span class="mute">${k.craft} craft lines, ${k.studied?"last read "+esc(k.studied):"no reading yet"}</span>${k.faults.map(f=>`<div>Often wrong: ${esc(f)}</div>`).join("")}${k.notes.map(n=>`<div>Learned: ${esc(n.rule)} ${/^https:/.test(n.source)?`<a href="${esc(n.source)}" target="_blank" rel="noopener">source</a>`:""}</div>`).join("")}</div>`).join("")}</details>`:"");})()}
     </div></div>
 
   <div class="sec" data-ap="research"><h2>Niche trends</h2><p class="sub" style="margin-bottom:12px">Every day the agent reads public titles, view counts and lengths of popular videos in this niche through the official YouTube API. It learns what people click and suggests original topics. It never copies or downloads anyone's video.</p>
