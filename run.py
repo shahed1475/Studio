@@ -45,6 +45,7 @@ Agents and checks:
   python run.py agents           every agent's health, playbook and last behaviour check
   python run.py agent-review     daily: behaviour checks (agenteval), trace triage, lessons prune
   python run.py doctor           every 6 h: stale or failing agents, safe fixes only, post-mortems
+  python run.py social           queue approved Shorts to the ticked TikTok and Instagram channels ("social status" shows the calendar)
   python run.py guardian         hourly: hold, repair and reissue videos that are not public (never makes one public)
   python run.py unstick          move stuck drafts up the escalation ladder
   python run.py agent [force]    the growth agent's daily research
@@ -1222,6 +1223,10 @@ def main() -> None:
         import seo
 
         seo.make(config.OUT / a[1])
+    elif a[0] == "social":
+        import socialqueue
+
+        print(json.dumps(socialqueue.calendar() if a[1:] == ["status"] else socialqueue.tick()))
     elif a[0] == "guardian":
         import guardian
 
@@ -1515,6 +1520,8 @@ def main() -> None:
             print(f"YouTube login expired or refused ({type(e).__name__}): re-run the login. Nothing was changed.")
             raise SystemExit(2)
         plan = channelsync.plan_adoptions(channelsync.local_records(config.OUT), vids)
+        if "--apply" in a:
+            print(f"Kept a list of the channel's {channelsync.save_snapshot(config.OUT.parent / 'data' / 'channel_videos.json', vids)} videos for the duplicate check.")
         print(f"Channel: {len(vids)} videos. Local folders already holding an id: {plan['already']}.")
         for r in plan["adopt"]:
             print(f"  ON YOUTUBE, record missing: {r['slug']} -> {r['video_id']} (matched by {r['by']}, scheduled {r['publishAt']})")

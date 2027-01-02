@@ -4,11 +4,15 @@ Reads YouTube only; writes nothing there. `python run.py channel-sync` shows the
 from __future__ import annotations
 
 import datetime as dt
+import json
+import re
 from pathlib import Path
 
 import compliance
+import filelock
 import records
 
+SHORT_SECONDS = 180
 RETRIES = 5  # google-api-python-client retries 5xx, 429 and rate-limit 403s with exponential backoff only when execute() is given num_retries
 
 
@@ -24,13 +28,32 @@ def channel_videos(yt) -> list[dict]:
             break
     out = []
     for k in range(0, len(ids), 50):
-        got = {v["id"]: v for v in yt.videos().list(part="snippet,status", id=",".join(ids[k:k + 50])).execute(num_retries=RETRIES).get("items", [])}
+        got = {v["id"]: v for v in yt.videos().list(part="snippet,status,contentDetails", id=",".join(ids[k:k + 50])).execute(num_retries=RETRIES).get("items", [])}
         for i in ids[k:k + 50]:
             if i in got:
                 sn, st = got[i].get("snippet", {}), got[i].get("status", {})
+                length = seconds((got[i].get("contentDetails") or {}).get("duration", ""))
                 out.append({"id": i, "title": sn.get("title", ""), "description": sn.get("description", ""), "publishedAt": sn.get("publishedAt", ""),
-                            "privacyStatus": st.get("privacyStatus", ""), "publishAt": st.get("publishAt")})
+                            "privacyStatus": st.get("privacyStatus", ""), "publishAt": st.get("publishAt"),
+                            **({"duration_seconds": length} if length else {})})
     return out
+
+
+def seconds(iso: str) -> int:
+    """An ISO 8601 length such as PT1H2M3S, in seconds; 0 when there is none."""
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    d, h, mi, s = (int(x or 0) for x in m.groups()) if m else (0, 0, 0, 0)
+    return d * 86400 + h * 3600 + mi * 60 + s
+
+
+def save_snapshot(path: Path, videos: list[dict]) -> int:
+    """Keep what is on the channel (id, title, public or not, format). duplicates.py reads it, so a public story is not told again even when its
+    record is on hold or was lost with the VPS."""
+    rows = [{"id": v["id"], "title": v["title"], "public": v.get("privacyStatus") == "public", "publishedAt": v.get("publishedAt", ""),
+             "format": "short" if 0 < v.get("duration_seconds", 0) <= SHORT_SECONDS else "doc"} for v in videos]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    filelock.write_atomic(path, json.dumps({"at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "videos": rows}, indent=1))
+    return len(rows)
 
 
 def _matched_by(meta: dict, v: dict) -> str | None:
