@@ -34,7 +34,13 @@ def test_deploy_dry_runs_locally_without_ssh(tmp_path):
     _git(tmp_path, "clone", "-q", str(origin), str(home / "studio"))
     _git(work, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "two")
     _git(work, "push", "-q", "origin", "HEAD:main")
-    env = {**os.environ, "HOME": str(home), "STUDIO_VPS": "local", "PATH": os.environ["PATH"]}
+    # A stand-in docker that answers and does nothing (30 Dec 2026): deploy.sh stops at `docker info` when no engine runs (exit 4), and on the owner's PC
+    # the real engine would be asked about the live studio's containers. The other tests in this file use a fake docker the same way.
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "docker").write_text("#!/bin/sh\nexit 0\n")
+    (fake / "docker").chmod(0o755)
+    env = {**os.environ, "HOME": str(home), "STUDIO_VPS": "local", "PATH": f"{fake}:{os.environ['PATH']}"}
     r = subprocess.run(["bash", str(ROOT / "deploy/deploy.sh"), "dry"], env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert "DRY RUN" in r.stdout and "Fast-forward: yes" in r.stdout
