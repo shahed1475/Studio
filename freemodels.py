@@ -81,6 +81,11 @@ def _free(m: dict) -> bool:
         return False
 
 
+def listed() -> set[str]:
+    """Ids OpenRouter listed at a price of zero when the list was last read."""
+    return {m["id"] for m in _load().get("models") or [] if isinstance(m, dict) and m.get("id")}
+
+
 def _score(m: dict) -> float:
     params = m.get("supported_parameters") or []
     s = 3.0 if ("response_format" in params or "structured_outputs" in params) else 0.0

@@ -41,7 +41,7 @@ def affordable(slug: str, fmt: str) -> bool:
     import llm
 
     limit = autopilot.MAX_VIDEO_COST.get(fmt, 2.5)
-    return llm.video_cost(slug) < limit - 0.3 and llm.spent_today() < llm.load_config()["daily_budget_usd"] - 0.3
+    return llm.video_cost(slug) < limit - 0.3 and llm.budget_open(0.3)
 
 
 def fixes_for(folder: Path, chat=None, review=None) -> dict:

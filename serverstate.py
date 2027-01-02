@@ -12,7 +12,7 @@ SECRET_PARTS = ("secret", "password", "hash")
 
 def _is_secret(name: str) -> bool:
     n = name.lower()
-    return n == "key" or n.endswith("_key") or n.endswith("key") and "api" in n or n == "token" or n.endswith("_token") or any(p in n for p in SECRET_PARTS)
+    return n in ("key", "free_keys") or n.endswith("_key") or n.endswith("key") and "api" in n or n == "token" or n.endswith("_token") or any(p in n for p in SECRET_PARTS)
 LONG = 400  # characters: longer values (a niche brief, a list of ideas) are cut
 
 

@@ -330,7 +330,7 @@ def run(now: dt.datetime | None = None, yt=None, review=None, chat=None, may_edi
             enforce_holds(yt, now)
         import llm
 
-        if llm.spent_today(now) > llm.load_config()["daily_budget_usd"] - KEEP_FREE:
+        if not llm.budget_open(KEEP_FREE, now):
             return {"skipped": "the day's spending cap is nearly used"}
         todo = candidates(now)
         if not todo:

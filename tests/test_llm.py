@@ -109,7 +109,8 @@ def test_missing_cost_is_estimated_from_prices(monkeypatch):
 def test_validate_config_rules():
     ok = llm.validate_config({"enabled": True, "daily_budget_usd": 2.5, "models": {"script": "anthropic/claude-sonnet-5.5"}})
     assert ok["models"]["script"] == "anthropic/claude-sonnet-5.5"
-    for bad in ({"daily_budget_usd": 0}, {"daily_budget_usd": 1000}, {"enabled": "yes"}, {"max_output_tokens": 10},
+    assert llm.validate_config({"daily_budget_usd": 0})["daily_budget_usd"] == 0  # a $0 studio is a valid choice (2 Jan 2027)
+    for bad in ({"daily_budget_usd": 0.01}, {"daily_budget_usd": 1000}, {"enabled": "yes"}, {"max_output_tokens": 10},
                 {"models": {"script": "has spaces"}}, {"models": {"nope": "a/b"}}, {"surprise": 1}):
         with pytest.raises(ValueError):
             llm.validate_config(bad)

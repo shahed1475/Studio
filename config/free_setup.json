@@ -1,0 +1,17 @@
+{
+ "_doc": "What does each job in a studio that spends $0 (freesetup.py, Settings > Run the studio at $0, `run.py free`). `env` names the keys a job needs; a job with none works as it is. `keep` is where Settings saves a key: a settings.json field, or free_keys (the default). Limits were read from the sources on the dates given and change often.",
+ "checked": "2027-01-02",
+ "jobs": [
+  {"id": "openrouter", "job": "Writing scripts and checking facts", "by": "OpenRouter's free models", "need": "required", "env": ["OPENROUTER_API_KEY"], "keep": "openrouter_key", "get": "https://openrouter.ai/settings/keys", "limit": "50 requests a day, 20 a minute, without buying credit. No card.", "source": "https://openrouter.ai/docs/api_reference/limits"},
+  {"id": "gemini", "job": "Checking facts and reviewing videos", "by": "Google AI Studio (Gemini)", "need": "recommended", "env": ["GEMINI_API_KEY"], "keep": "gemini_api_key", "get": "https://aistudio.google.com/apikey", "limit": "About 20 requests a day for each Flash model. No card. Google may use free prompts to improve its products; the studio sends public text only. Do not switch billing on for its project.", "source": "https://ai.google.dev/gemini-api/docs/rate-limits"},
+  {"id": "groq", "job": "More writing and checking when the others are used up", "by": "Groq's free plan", "need": "recommended", "env": ["GROQ_API_KEY"], "get": "https://console.groq.com/keys", "limit": "About 100 requests a day for each model. No card.", "source": "https://console.groq.com/docs/rate-limits"},
+  {"id": "pictures", "job": "Drawing pictures", "by": "Cloudflare Workers AI (FLUX)", "need": "recommended", "env": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"], "get": "https://dash.cloudflare.com/profile/api-tokens", "limit": "10,000 Neurons a day, back to full at 00:00 UTC. No card. The token needs the Workers AI permission only.", "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/"},
+  {"id": "archives", "job": "Real pictures and footage", "by": "Wikimedia Commons, NASA, The Met, Internet Archive and others", "need": "ready", "env": [], "limit": "No key. Every item's licence is checked and credited."},
+  {"id": "pixabay", "job": "More stock pictures and footage", "by": "Pixabay", "need": "optional", "env": ["PIXABAY_API_KEY"], "keep": "pixabay_key", "get": "https://pixabay.com/api/docs/", "limit": "Free key, no card."},
+  {"id": "smithsonian", "job": "Museum pictures (CC0)", "by": "Smithsonian Open Access", "need": "optional", "env": ["SMITHSONIAN_API_KEY"], "keep": "smithsonian_key", "get": "https://api.data.gov/signup/", "limit": "Free key, only an email."},
+  {"id": "voice", "job": "The narrator's voice", "by": "edge-tts", "need": "ready", "env": [], "limit": "No key and no cost."},
+  {"id": "music", "job": "Background music", "by": "The studio's own public-domain and CC0 tracks", "need": "optional", "env": [], "limit": "Kept in the studio's music folder with each licence. A video is made without music when the folder is empty."},
+  {"id": "motion", "job": "Moving scenes", "by": "Camera moves and depth on your own pictures, and real footage", "need": "ready", "env": [], "limit": "Made on this PC's processor. AI video clips are not bought: no free service gives clips by API with commercial rights and no watermark."},
+  {"id": "render", "job": "Editing, captions and the finished file", "by": "FFmpeg on this PC", "need": "ready", "env": [], "limit": "No graphics card needed."}
+ ]
+}

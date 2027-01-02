@@ -96,6 +96,14 @@ def prompt_for(line: str, visual: str, topic: str, vertical: bool, style: str | 
     return text + (NO_WRITING if TEXTY.search(f"{visual} {line}") else "") + (CASE_PICTURES if case else "")
 
 
+def _credit_kept(dest, style: str | None) -> str:
+    """The credit of a picture already drawn: who drew it then (2 Jan 2027: a picture from the free account was credited to the paid model on a re-render)."""
+    try:
+        return dest.with_suffix(".credit").read_text().strip() or credit_for(style)
+    except OSError:
+        return credit_for(style)
+
+
 def generate(line: str, visual: str, topic: str, vertical: bool = False, now: dt.datetime | None = None, style: str | None = None, case: bool = False):
     """(file, credit) for a new illustration of this scene, or None when drawing is off, over the dollar cap, or failed. style "3d": a 3D animated-film look
     (its own, better model: these pictures become the first frames of animated clips)."""
@@ -103,9 +111,10 @@ def generate(line: str, visual: str, topic: str, vertical: bool = False, now: dt
     prompt = prompt_for(line, visual, topic, vertical, style, case)
     dest = config.CACHE / "art" / (hashlib.md5(prompt.encode()).hexdigest()[:16] + ".jpg")
     if dest.exists():  # a picture already drawn costs nothing, so it is served even when drawing is off or the day's budget is spent (a re-render at the cap found no pictures)
-        return dest, credit_for(style)
+        return dest, _credit_kept(dest, style)
     got = freeart.draw(prompt, "short" if vertical else "film", dest, style, now=now)  # the free account first: no money
     if got:
+        dest.with_suffix(".credit").write_text(got[1])
         return got
     if not paid_enabled(now):
         return None
@@ -157,9 +166,10 @@ def thumbnail_art(scene: str, now: dt.datetime | None = None, style: str | None 
     prompt = thumbnail_prompt(scene, style, case)
     dest = config.CACHE / "art" / ("thumb-" + hashlib.md5(prompt.encode()).hexdigest()[:16] + ".jpg")
     if dest.exists():  # already drawn: served for free whatever the budget
-        return dest, credit_for(style)
+        return dest, _credit_kept(dest, style)
     got = freeart.draw(prompt, "thumb", dest, style, now=now)
     if got:
+        dest.with_suffix(".credit").write_text(got[1])
         return got
     if not paid_enabled(now) or llm.spent_today(now) >= llm.load_config()["daily_budget_usd"]:
         return None

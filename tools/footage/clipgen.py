@@ -191,6 +191,8 @@ def _studio_money():
 def check_daily_cap(cfg: dict) -> None:
     """The early, cheap refusal: today's spend plus this clip must stay inside the daily budget."""
     llm, cap = _studio_money()
+    if cap <= 0:
+        raise Refused("the daily cap is $0: no clip is bought; the studio moves its own pictures instead")
     try:
         spent, est = llm.spent_today(), estimated_cost(cfg)
     except (OSError, ValueError) as e:

@@ -27,6 +27,9 @@ DEFAULTS = {"enabled": False, "models": {"script": "", "review": "", "cheap": ""
             "free": False, "free_daily_limit": 900, "free_timeout_s": 120, "local_fallback": False, "ai_art": False, "free_art": False, "free_art_cap": 9000, "free_review": False,
             "anthropic_on": False, "anthropic_daily_usd": 1.0, "anthropic_models": {"script": "", "cheap": ""}}  # free: try OpenRouter free models first; local_fallback: ask the local Ollama model when no cloud model answers (slow, off by default)
 # anthropic_*: the owner's own Anthropic API key (30 Nov 2026): its own switch and daily cap, so Free Mode, `enabled` and the OpenRouter credit floor are untouched
+# A daily cap of $0 is a lock, not only a number (2 Jan 2027, the owner has no money to spend): while it holds, every switch that can cost money reads as
+# off and every free path reads as on, whatever llm.json says, so each paid path is closed by the check it already has. Raise the cap to use paid models again.
+ZERO_DOLLAR = {"enabled": False, "ai_art": False, "anthropic_on": False, "free": True, "free_review": True, "free_art": True}
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/._:+-]{1,99}$")
 UNKNOWN_PRICE = (10.0, 30.0)  # per million tokens: deliberately high, so an unknown model cannot slip past the cap
 
@@ -130,12 +133,32 @@ def load_config() -> dict:
         cfg.update({k: raw[k] for k in DEFAULTS if k not in ("models", "anthropic_models") and k in raw})  # every setting, including local_fallback and ai_art
         cfg["models"].update({k: v for k, v in raw.get("models", {}).items() if k in ROLES})
         cfg["anthropic_models"].update({k: v for k, v in (raw.get("anthropic_models") or {}).items() if k in ANTHROPIC_ROLES})
+    if zero_dollar(cfg):
+        cfg.update(ZERO_DOLLAR)
     return cfg
+
+
+def zero_dollar(cfg: dict | None = None) -> bool:
+    """The daily cap is $0: nothing may be bought."""
+    cap = (cfg if cfg is not None else load_config()).get("daily_budget_usd")
+    return isinstance(cap, (int, float)) and cap <= 0
+
+
+def budget_open(margin: float = 0.0, now: dt.datetime | None = None) -> bool:
+    """May work that could cost money start? At a $0 cap the work runs on free models and costs nothing, so the cap never holds it back."""
+    cfg = load_config()
+    return zero_dollar(cfg) or spent_today(now) < cfg["daily_budget_usd"] - margin
+
+
+def costs_nothing(mid: str) -> bool:
+    """Free providers, the owner's own provider, and models OpenRouter lists at a price of zero."""
+    return mid.startswith((EXTRA_PREFIX, GEMINI_PREFIX, DIRECT_PREFIX)) or mid.endswith(":free") or mid in freemodels.listed()
 
 
 def save_config(cfg: dict) -> None:
     import checkpoint
 
+    cfg = {**cfg, **ZERO_DOLLAR} if zero_dollar(cfg) else cfg  # so a later, higher cap does not switch paid models back on by itself
     checkpoint.write_text_atomic(CONFIG_FILE, json.dumps({k: cfg[k] for k in DEFAULTS}, indent=2))  # a cut mid-save leaves the owner's last settings whole
 
 
@@ -147,8 +170,8 @@ def validate_config(raw: dict) -> dict:
             if not isinstance(v, bool):
                 raise ValueError("enabled must be on or off")
         elif k == "daily_budget_usd":
-            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.05 <= v <= 100:
-                raise ValueError("the daily cap must be between 0.05 and 100 dollars")
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not (v == 0 or 0.05 <= v <= 100):
+                raise ValueError("the daily cap must be 0 (spend nothing) or between 0.05 and 100 dollars")
         elif k == "max_output_tokens":
             if isinstance(v, bool) or not isinstance(v, int) or not 500 <= v <= 16000:
                 raise ValueError("max tokens per call must be between 500 and 16000")
@@ -666,6 +689,21 @@ def gemini_key() -> str:
         return str(json.loads(SETTINGS_FILE.read_text()).get("gemini_api_key", "")).strip() if SETTINGS_FILE.exists() else ""
     except (OSError, ValueError):
         return ""
+
+
+def free_key(env: str) -> str:
+    """A free service's key or account ID: the variable in .env, else the one saved in Settings (settings.json `free_keys`). Never logged or returned to a page."""
+    import os
+
+    val = os.getenv(env, "").strip()
+    if val:
+        return val
+    try:
+        return str((json.loads(SETTINGS_FILE.read_text()).get("free_keys") or {}).get(env, "")).strip() if SETTINGS_FILE.exists() else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
 _MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,80}$")
 _url_cache: dict = {}
 
@@ -1098,6 +1136,8 @@ def extra_ping(model: str) -> str:
 
 def _post(payload: dict, key: str) -> dict:
     timeout = payload.pop("_timeout_s", None) or 240  # the free path puts a free model's limit here (`free_timeout_s`); it is never sent to the provider
+    if not costs_nothing(payload["model"]) and zero_dollar():  # the last gate: whatever path led here, a $0 studio never sends a paid request
+        raise ModelUnavailable(f"the daily cap is $0, so {payload['model']} (a paid model) was not asked")
     if payload["model"].startswith(EXTRA_PREFIX):
         if timeout < EXTRA_TIMEOUT:
             payload["_extra_timeout_s"] = timeout
