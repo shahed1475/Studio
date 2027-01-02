@@ -22,7 +22,7 @@ def _mix(tmp_path, mode):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=2", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
                     "-filter_complex", "[1]atrim=duration=4[s];[0][s]concat=n=2:v=0:a=1", str(voice)], check=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=1000:duration=6", str(music)], check=True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(voice), "-i", str(music), "-filter_complex", render.music_mix("0:a", "1:a", "", mode),
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(voice), "-stream_loop", "-1", "-i", str(music), "-filter_complex", render.music_mix("0:a", "1:a", "", mode, secs=6.0),
                     "-map", "[a]", str(out)], check=True)
     return out
 
@@ -41,3 +41,10 @@ def test_ducked_music_is_quieter_under_the_voice_than_in_the_pause(tmp_path):
 def test_flat_is_the_old_mix_and_both_end_in_a():
     assert render.music_mix("0:a", "1:a", "", "flat") == "[1:a]volume=0.07[m];[0:a][m]amix=inputs=2:duration=first:normalize=0[a]"
     assert render.music_mix("1:a", "2:a", "loudnorm=I=-14", "duck").endswith(",loudnorm=I=-14[a]")
+
+
+def test_the_looped_bed_lasts_to_the_end_of_the_voice_and_no_longer(tmp_path):
+    out = _mix(tmp_path, "duck")
+    secs = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)], text=True))
+    assert abs(secs - 6.0) < 0.05
+    assert abs(_loud(out, 5.4, 0.5) - _loud(out, 4.0, 0.5)) < 1.5  # the bed is still there in the last half second
