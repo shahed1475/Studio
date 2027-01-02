@@ -87,3 +87,26 @@ def test_a_broken_record_is_reported_not_a_crash(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(config, "OUT", tmp_path)
     assert postkit.main(["broken"]) == 2 and "cannot be read" in capsys.readouterr().out
     assert not (tmp_path / "broken" / "postkit.json").exists()
+
+
+def test_a_failed_write_keeps_the_old_kit_and_leaves_no_half_file(tmp_path, monkeypatch):
+    import pathlib
+
+    import pytest
+
+    folder = _video(tmp_path)
+    (folder / "postkit.json").write_text('{"old": true}')
+    real = pathlib.Path.write_text
+
+    def full_disk(self, *a, **k):
+        if self.name.endswith(".tmp"):
+            real(self, '{"par')
+            raise OSError(28, "No space left on device")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(pathlib.Path, "write_text", full_disk)
+    with pytest.raises(OSError):
+        postkit.write(folder)
+    monkeypatch.undo()
+    assert (folder / "postkit.json").read_text() == '{"old": true}'
+    assert not (folder / "postkit.json.tmp").exists()

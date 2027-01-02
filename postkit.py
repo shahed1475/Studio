@@ -150,8 +150,12 @@ def write(folder: Path) -> Path:
     folder = Path(folder)
     out = folder / "postkit.json"
     tmp = out.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(build(folder), ensure_ascii=False, indent=1))
-    tmp.replace(out)  # written whole or not at all: the scheduler never reads half a file
+    try:
+        tmp.write_text(json.dumps(build(folder), ensure_ascii=False, indent=1))
+        tmp.replace(out)  # written whole or not at all: the scheduler never reads half a file
+    except OSError:
+        tmp.unlink(missing_ok=True)  # a full disk or a refused write leaves no half file behind; the old package stays as it was
+        raise
     return out
 
 
