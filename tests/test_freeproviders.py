@@ -141,3 +141,17 @@ def test_free_path_asks_groq_before_openrouter_and_spends_none_of_openrouters_al
     calls.clear()
     llm._free_chat("p", "cheap", llm.load_config(), "sk-or-x", now)
     assert calls == ["or/a:free"]  # with no key the path is exactly as before
+
+
+def test_a_missing_or_broken_provider_file_turns_every_direct_provider_off(tmp_path, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_123")
+    for body in (None, "{not json", "[1, 2]"):
+        f = tmp_path / "fp.json"
+        if body is None:
+            f.unlink(missing_ok=True)
+        else:
+            f.write_text(body)
+        monkeypatch.setattr(fp, "FILE", f)
+        fp._load.cache_clear()
+        assert fp.active() == []
+        assert fp.models("script") == []
