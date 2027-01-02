@@ -31,18 +31,18 @@ The owner said on 2 January 2027: do everything yourself without asking, design 
 ## In progress
 | What | Where | State |
 |---|---|---|
-| Your own clips: add them with a reason, explain a film with them (`myclips.py`, `clipexplain.py`); stronger movie explanation scripts | branch `claude/own-clips` | Code and tests done, a test Short was made from four clips. Merge when its checks are green. |
+| A fitting voice for each character, 12 songs to choose from, script craft for each kind of video, and a knowledge base that learns (`knowledge.py`, `knowledge/`) | branch `claude/voices-songs-scripts` | Code and tests done. Merge when its checks are green. |
 | Sample movie "The Last Light" and the UGC sample | `examples/the-last-light.screenplay.json`, `examples/ugc-ad.screenplay.json` | The videos are not in git. Make them again with `python run.py stage FILE.json` (`pip install bpy` if Blender is missing; about 50 minutes for the movie on 4 cores). |
 | Pull requests 17 and 19 | other sessions' branches | Not this work. Leave them unless the owner asks. |
 
 ## What is next
-1. Merge `claude/own-clips` when green.
-2. The movie sample was sent to the owner. The UGC one has a wider framing and a brighter room now: check it and send it.
+1. Merge `claude/voices-songs-scripts` when green. `claude/own-clips` is merged.
+2. Both samples were sent to the owner. The owner wants everything at $0 with no GPU, and wants to start posting soon: put that first, and use few tokens.
 3. Try Make > Downloads on the PC with a real subject and a real film.
 4. New films: the owner adds their own or permitted clips on Make > Downloads and presses Explain; or topics such as "The ending of FILM NAME, explained" through the topic queue, in the safe format below. Look at the first one for any picture of the film itself.
 5. Once the PC is updated, one real run there with the free keys: a Short, a documentary, a film explainer. Never tested anywhere yet: the real Postiz image, and the film explainer against the live Internet Archive.
 6. List the old videos in `output/` and `output_old/` on the PC. The owner wants them gone. Show the list and get a yes before deleting.
-7. More places for the 3D films (school, space, forest at night), HyperFrames title templates.
+7. A more realistic look for the 3D films (CC0 textures, skies and models), and more places and animals. No free AI video model gives film quality on a 4 GB card (read 2 January 2027): Wan 2.2 5B (Apache-2.0) wants about 24 GB, HyperFrames title templates.
 8. A more human voice. VoxCPM (Apache-2.0) and Chatterbox (MIT) need more graphics memory than the PC has.
 
 ## New films: what the research found

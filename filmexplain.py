@@ -15,6 +15,7 @@ import numpy as np
 import audience
 import config
 import filmshort
+import knowledge
 import pdfilms
 
 STEP = 2.0  # one look at the picture every this many seconds
@@ -111,7 +112,8 @@ def story_rules(shape: str) -> str:
     return ("- Line 1 puts the viewer in the film's problem and asks what happens, or gives a surprising fact: who wants what, and what they lose. Say the film's name and year by line 2.\n"
             "- Talk to the viewer as \"you\". Use the person's role with the name the first time (\"the thief, Solo\"), and again when they come back after a while.\n"
             + ("- Every 6 or 7 lines, stop on a question the viewer now has, and answer it in the next lines.\n" if shape == "long" else "- In the middle, one short question that the last lines answer.\n")
-            + "- Explain it, do not only retell it: why a choice matters, how a picture was made, what most viewers miss, what works and what does not. At least a third of the lines are such commentary, in our own words.\n")
+            + "- Explain it, do not only retell it: why a choice matters, how a picture was made, what most viewers miss, what works and what does not. At least a third of the lines are such commentary, in our own words.\n"
+            + knowledge.brief("movie_explainer") + "\n")
 
 
 def prompt(title: str, year: int, known: dict, shape: str) -> str:
@@ -147,7 +149,7 @@ def written(ask: str, title: str, shape: str, wrong, chat=None) -> dict:
     """The model's answer to `ask` when it has the right number of lines and words, names the film and `wrong(lines)` finds nothing. One more try, with the reason."""
     import llm
 
-    chat = chat or llm.chat
+    learn, chat = chat is None, chat or llm.chat
     r, why = SHAPES[shape], ""
     for _ in range(2):
         got = chat(ask + (f"\n\nYour last answer was refused: {why}. Write it again." if why else ""), role="writer")
@@ -155,6 +157,8 @@ def written(ask: str, title: str, shape: str, wrong, chat=None) -> dict:
         words = sum(len(l["text"].split()) for l in lines)
         why = ("it has " + str(len(lines)) + " lines" if not r["lines"][0] <= len(lines) <= r["lines"][1] else f"it has {words} words" if words > r["words"] * 1.08
                else wrong(lines) or ("it never says the film's name" if title.split("(")[0].strip().lower() not in " ".join(l["text"] for l in lines).lower() else ""))
+        if learn:
+            knowledge.saw("movie_explainer", [why] if why else [])
         if not why:
             return {**got, "lines": [{**l, "text": " ".join(l["text"].split())} for l in lines]}
     raise ValueError(f"the script could not be used: {why}")

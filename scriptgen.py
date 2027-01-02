@@ -6,6 +6,7 @@ import requests
 
 import audience
 import config
+import knowledge
 import llm
 
 
@@ -105,6 +106,7 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
         "- The payoff is the line before the last and it is the strongest specific finding in SOURCES that answers line 1: the newest or best-supported explanation, with who said it and when. Never a vague 'experts doubt it' or 'it remains a mystery'. Only if SOURCES truly give no answer, say exactly what each side claims. Never end on a new question.\n"
         "- The last line is a short invitation to subscribe to the channel for the next story. Say 'subscribe': YouTube has subscribers, not followers, so never 'follow'.\n"
         "- For every line give 'visual': 2 to 3 words to search for a picture of (e.g. 'Knossos palace'); name the real place, person or object.\n"
+        f"{knowledge.brief('shorts')}\n"
         f"{src}\n"
         'Return JSON: {"title": "under 70 chars, no clickbait lies", "description": "2 sentences", '
         '"tags": ["..."], "anchors": ["3 to 5 real names at the heart of the story, as in archive image titles"], "lines": [{"text": "...", "visual": "..."}]}'
@@ -813,6 +815,7 @@ def doc_script(topic: str, facts: str | None = None, grounded: str | None = None
     case = case_rules(topic)
     if case:
         rules += "\n" + case  # an unsolved crime or case: documented facts, attribution, nothing graphic, no accusation (the outline and every chapter share these rules)
+    rules += "\n" + knowledge.brief("documentary")
     draft = _load_draft(topic, grounded or facts)
     if draft:  # a draft written earlier for this topic and these sources waits at its checkpoint: check it, do not write it again
         outline, lines, chapters, rules = draft["outline"], draft["lines"], draft["chapters"], draft.get("rules", rules)

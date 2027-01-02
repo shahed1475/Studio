@@ -19,6 +19,14 @@ It needs Blender in `~/tools/blender` (it is there on the home PC) or `pip insta
 
 A UGC video says "AI-made character and voice" on screen and never claims to be a customer. That wording is a fake review in US and UK law.
 
+Every character gets a fitting voice from its cast sheet (child, teenager, old man, villain, monster, wizard, robot, British, and more), and two people of the same kind never share one while there is a like voice left. The voices and the words that pick them are in `config/stage.json`.
+
+The music follows the story, or you choose one song for the whole film: the Music box on Make > New video, or `--music=adventure`. All of it is made by code, so nobody can claim it. To add a song, add an entry with a `label` under `music` in `config/stage.json`.
+
+## What the script writers know (knowledge.py)
+
+Each kind of video has a page in `knowledge/`: movie, cartoon, UGC, documentary, movie explanation and Short. Its craft lines go into every script of that kind. The studio adds two things by itself: the mistakes its checks keep finding, and notes from the articles the page names, one kind a week at most, each kept only when its quote really stands in the article. See it on Schedule > Autopilot > Research under "What the writers know", or with `python run.py knowledge`.
+
 ## A classic film explained (filmexplain.py)
 Only a film that is free to use: a public-domain mark at the Internet Archive, 96 years old or more, and a director who died at least 71 years ago. The film's sound is never used. The words are our own commentary, written from Wikipedia and a second source. The pictures are the film's own best moments near the place each line talks about.
 
