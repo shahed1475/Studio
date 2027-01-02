@@ -138,5 +138,9 @@ def kokoro_line(text: str, out_wav: Path, voice: str = "am_michael", speed: floa
         raise EngineMissing("soundfile is not installed") from e
     out_wav = Path(out_wav)
     out_wav.parent.mkdir(parents=True, exist_ok=True)
-    soundfile.write(str(out_wav), samples, rate)
+    try:
+        soundfile.write(str(out_wav), samples, rate)
+    except (OSError, RuntimeError):
+        out_wav.unlink(missing_ok=True)  # a refused or cut-off write leaves no half file for the renderer to pick up
+        raise
     return out_wav
