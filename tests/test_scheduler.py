@@ -3,26 +3,33 @@ from datetime import datetime, timezone
 import scheduler
 
 UTC = timezone.utc
+SLOTS = [{"day": "thu", "time": "15:00"}, {"day": "fri", "time": "18:00"}]  # fixed here: the studio's own times are in config/audience.json and may change
 
 
 def at(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def test_next_slot_earliest_default():
+def test_next_slot_is_the_earliest():
     now = at("2026-10-19T12:00:00Z")  # Monday
-    assert scheduler.to_rfc3339(scheduler.next_slot(now, scheduler.SLOTS_DEFAULT, [])) == "2026-10-22T19:00:00Z"
+    assert scheduler.to_rfc3339(scheduler.next_slot(now, SLOTS, [])) == "2026-10-22T19:00:00Z"
+
+
+def test_the_studios_own_slots_come_from_the_audience_file():
+    import audience
+
+    assert scheduler.SLOTS_DEFAULT == audience.load()["slots"]
 
 
 def test_respects_min_lead():
     now = at("2026-10-22T18:00:00Z")  # 1 h before Thursday's slot, lead 24 h
-    assert scheduler.to_rfc3339(scheduler.next_slot(now, scheduler.SLOTS_DEFAULT, [])) == "2026-10-23T22:00:00Z"
+    assert scheduler.to_rfc3339(scheduler.next_slot(now, SLOTS, [])) == "2026-10-23T22:00:00Z"
 
 
 def test_skips_taken_slot():
     now = at("2026-10-19T12:00:00Z")
     taken = [at("2026-10-22T19:00:00Z")]
-    assert scheduler.to_rfc3339(scheduler.next_slot(now, scheduler.SLOTS_DEFAULT, taken)) == "2026-10-23T22:00:00Z"
+    assert scheduler.to_rfc3339(scheduler.next_slot(now, SLOTS, taken)) == "2026-10-23T22:00:00Z"
 
 
 def test_dst_change():
