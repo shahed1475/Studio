@@ -23,6 +23,9 @@ Platform limits live in `config/platforms.json`; edit them when a platform chang
 ## Download agent
 `python run.py fetch "8 clips of northern lights"` (or "12 photos of Roman coins", or "the film The General") reads the task by fixed rules, searches the free libraries through their own search systems, downloads only files whose licence passes `licences.py`, and saves them in `library/<date>-<subject>/` with `manifest.json` (address, licence, credit, hash) and `credits.txt`. It refuses other creators' and streaming services' videos and any address it is given to copy from.
 
+## Free up space
+`python run.py space` shows what each studio folder takes. `python run.py space --clean` removes, older than 14 days (`--days N` to change): videos the fixer set aside in `output_old/`, the `cache/` the studio can rebuild, and hand-off packages your scheduler already has. `output/` and your downloads are never touched.
+
 ## Dashboard
 ```
 ./start.sh     # opens http://studio.localhost:8913
