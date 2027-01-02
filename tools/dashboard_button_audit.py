@@ -35,7 +35,7 @@ PY = str(HERE / ".venv" / "bin" / "python") if (HERE / ".venv").exists() else sy
 DEAD = "http://127.0.0.1:9"  # nothing listens here: every outside request of the copied dashboard fails at once
 POLLS = ("/api/state", "/api/now", "/api/notifications", "/api/risk")  # background polling, not caused by a click
 SECTIONS = ["home", "live", "videos", "autopilot", "desk", "create", "growth", "activity", "youtube", "footage", "channels", "downloads", "reports", "tools", "posting", "health", "settings"]
-SUBTABS = {"autopilot": [f"apSubSet('{k}')" for k in ("overview", "schedule", "rules", "research")],
+SUBTABS = {"autopilot": [f"apSubSet('{k}')" for k in ("overview", "schedule", "channels", "rules", "research")],
            "growth": [f"gSubSet('{k}')" for k in ("overview", "videos", "ideas", "research", "controls")]}
 PAGES = ["/now", "/competitor", "/notifications", "/monitor", "/footage", "/channels", "/mail"]
 SAME_KIND_MAX = 3  # buttons that only differ by the video they act on: the first three of a kind are clicked

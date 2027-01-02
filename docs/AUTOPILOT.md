@@ -46,3 +46,14 @@ Autopilot makes the plain kind. A redo or a repair never changes a video's look,
 
 ## Pace governor (27 Oct 2026)
 Autopilot reads the same YouTube template-content risk as the Risks card and sets weekly caps per format: base 3 documentaries and 7 Shorts (10 a week). Repeated openings, one shared structure or one shared theme lower the caps by one; repetition at the act level freezes new videos; nothing raises them above the base (change `governor.base` in `autopilot.json` to choose your own). A slot over the cap shows "Paused" under Next videos and nothing is made for it. Switch off: `"governor": {"enabled": false}`. What YouTube says and the limits of our numbers: docs/superpowers/plans/2026-10-27-pace-governor.md.
+
+## Other channels (2 Jan 2027)
+Autopilot runs the main channel (`documentary`, or `STUDIO_CHANNEL`). Every other profile in `config/channels/` can have its own share of it: **Schedule > Autopilot > Channels**.
+- Off until you switch a channel on. Choose how many Shorts and long videos a week; the profile's `limits.videos_per_week` is the most.
+- Its topics are its own list (`data/channels/<id>/topics.json`). It starts with the profile's `niche.starter_topics`, you can add and remove topics, and Autopilot finds more when the list runs low.
+- The writer, the topic check, the title and the tags follow the profile's `niche` (`channel_angle`, `style`, `search_seeds`) and `audience`.
+- Its videos take their own publish times and their own weekly limit. They never fill or block the main channel's slots, and every story is still made only once across all channels.
+- One new video a pass. The main channel goes first, then the channel that has waited longest.
+- A profile with `daily_budget_usd` 0 makes nothing new unless the studio is switched to $0. A profile with `human_approval` makes videos on hold, already reviewed, for you to approve. Three waiting videos pause a channel.
+
+To add a channel, copy a profile, change `id`, `name`, `audience` and `niche`, and it appears on the page. Code: `channelauto.py`, `autopilot.plan_all`.

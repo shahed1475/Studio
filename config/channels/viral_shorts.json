@@ -85,5 +85,29 @@
   },
   "env": {},
   "look": "real",
-  "reference_channels": []
+  "reference_channels": [],
+  "niche": {
+    "channel_angle": "One amazing, true moment in nature, space, science or engineering, told in under a minute over real public-domain footage",
+    "style": "bright, fast storyteller who has just found something astonishing, short punchy sentences, plain American English, never hype that the facts do not carry",
+    "starter_topics": [
+      "Saturn's rings",
+      "Tsar Bomba",
+      "Mariana Trench",
+      "Apollo 11",
+      "Aurora",
+      "Krakatoa 1883 eruption",
+      "Voyager 1",
+      "Tardigrade",
+      "Hindenburg disaster",
+      "Olympus Mons",
+      "Great Barrier Reef",
+      "Tacoma Narrows Bridge (1940)"
+    ],
+    "search_seeds": [
+      "amazing nature facts",
+      "space facts shorts",
+      "incredible science moments",
+      "history caught on film"
+    ]
+  }
 }
