@@ -70,8 +70,7 @@ def test_films_are_searched_by_plain_words_only():
 
     d = libraryview.films('the general") OR (mediatype:*', search)
     assert asked == ["the general OR mediatype"] and [f["identifier"] for f in d["films"]] == ["TheGeneral"]
-    with pytest.raises(ValueError):
-        libraryview.films(" () ", search)
+    assert libraryview.films(" () ", search)["films"] == []
 
 
 @pytest.fixture
@@ -100,7 +99,7 @@ def test_the_page_gets_the_list_the_file_and_the_films(server, monkeypatch):
     assert _get(server + "/library/file/20270102-1500-northern-lights/secret.mp4")[0] == 404
     monkeypatch.setattr(pdfilms, "search", lambda q, n: [{"identifier": "a", "title": q, "year": 1926, "free": True, "why": ""}])
     assert json.loads(_get(server + "/api/films?q=buster%20keaton")[2])["films"][0]["title"] == "buster keaton"
-    assert _get(server + "/api/films?q=")[0] == 400
+    assert json.loads(_get(server + "/api/films?q=")[2])["films"] == []
 
     def down(*a):
         raise OSError("no")

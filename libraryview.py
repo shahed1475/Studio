@@ -62,6 +62,6 @@ def films(query: str, search=None) -> dict:
 
     words = " ".join(re.findall(r"[\w'-]+", str(query or "")))[:100]  # plain words only: no search operators
     if not words:
-        raise ValueError("type a film, a star or a subject")
+        return {"query": "", "cutoff": pdfilms.pd_cutoff_year(), "films": []}  # nothing asked yet: nothing to search for
     rows = (search or pdfilms.search)(words, 15)
     return {"query": words, "cutoff": pdfilms.pd_cutoff_year(), "films": [{**r, "title": str(r.get("title") or r["identifier"])[:140]} for r in rows if re.fullmatch(r"[A-Za-z0-9._-]+", str(r.get("identifier") or ""))]}
