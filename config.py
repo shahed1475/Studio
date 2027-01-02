@@ -47,7 +47,12 @@ UNSET_NICHE = {"id": "unset", "name": "Your niche (choose one on the Niche page)
                "style": "calm, clear narrator, plain American English", "channel_angle": "Documented stories retold from encyclopedia sources", "hashtags": ["#Shorts", "#Storytime", "#History"]}
 
 
+NICHE: dict | None = None  # set by channelauto.acting_for while a video is made for another channel: that channel's subject
+
+
 def niche() -> dict:
+    if NICHE:
+        return dict(NICHE)
     if not NICHE_FILE.exists() and os.getenv("STUDIO_MODE", "").strip().lower() == "tenant":
         return dict(UNSET_NICHE)  # a new user studio, before its owner has chosen a niche
     return json.loads(NICHE_FILE.read_text())

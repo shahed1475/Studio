@@ -82,5 +82,27 @@
     }
   },
   "env": {},
-  "reference_channels": []
+  "reference_channels": [],
+  "niche": {
+    "channel_angle": "Classic films explained: what happens, how they were made and what most viewers miss, in our own commentary",
+    "style": "sharp, friendly film fan, says 'spoilers ahead' early, names the film, its year and its director once, commentary and analysis rather than a scene-by-scene retelling, never quotes dialogue",
+    "starter_topics": [
+      "Nosferatu",
+      "Metropolis (1927 film)",
+      "The Cabinet of Dr. Caligari",
+      "Night of the Living Dead",
+      "The General (1926 film)",
+      "A Trip to the Moon",
+      "The Phantom of the Opera (1925 film)",
+      "His Girl Friday",
+      "Battleship Potemkin",
+      "The Kid (1921 film)"
+    ],
+    "search_seeds": [
+      "classic movies explained",
+      "silent film explained",
+      "horror classics explained",
+      "film history documentary"
+    ]
+  }
 }

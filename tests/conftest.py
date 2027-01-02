@@ -41,6 +41,14 @@ def _judge_cascade_off_unless_a_test_turns_it_on(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_channel_switched_on(tmp_path_factory, monkeypatch):
+    """The channels the owner switched on (data/channel_auto.json) never change a test."""
+    import channelauto
+
+    monkeypatch.setattr(channelauto, "_file", lambda: tmp_path_factory.getbasetemp() / "no-channels-on.json")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_autopilot_log(tmp_path, monkeypatch):
     import autopilot
 

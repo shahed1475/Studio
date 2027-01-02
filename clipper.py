@@ -166,6 +166,8 @@ def _docs() -> list:
             d = json.loads(m.read_text())
         except ValueError:
             continue
+        if __import__("channelauto").group(d):
+            continue  # a film of another channel: its Shorts come from that channel's own topics
         ok = (d.get("review") or {}).get("verdict") == "pass" or (d.get("approved") and d.get("approved_by") == "you")
         scheduled = bool(d.get("publish_at") or d.get("video_id"))  # the Short says "the full story is on our channel": only once that film is on its way
         if d.get("format") == "doc" and d.get("lines") and d.get("chapters") and ok and scheduled and len(d.get("clips", [])) + len(d.get("clips_failed", [])) < MAX_CLIPS:

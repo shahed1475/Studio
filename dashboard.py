@@ -750,6 +750,25 @@ def replace_video(slug: str, stream, size: int) -> dict:
     return {"ok": True, "captions_set_aside": moved}
 
 
+def channelauto_route(path: str, b: dict) -> dict:
+    import autopilot
+    import channelauto
+
+    if __import__("tenantmode").is_tenant():
+        raise ValueError("not available in a user studio")
+    cid = safe_slug(str(b.get("id", "")))
+    channelauto.channelconfig.load(cid)
+    if path == "/api/channelauto/save":
+        channelauto.save(cid, {k: b[k] for k in ("on", "short", "doc") if k in b}, autopilot.load_config())
+    elif path == "/api/channelauto/topic":
+        channelauto.add_topics(cid, [str(b.get("topic", ""))])
+    elif path == "/api/channelauto/remove":
+        channelauto.remove_topic(cid, str(b.get("topic", "")))
+    else:
+        raise ValueError("unknown action")
+    return channelauto.view()
+
+
 def posting_route(path: str, b: dict) -> dict:
     import posting
 
@@ -948,6 +967,10 @@ class H(BaseHTTPRequestHandler):
             self.serve_footage(u.path[len("/footage/file/"):])
         elif u.path == "/api/state":
             self.send_json(state())
+        elif u.path == "/api/channelauto":
+            if __import__("tenantmode").is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            self.send_json(__import__("channelauto").view())
         elif u.path == "/api/autopilot":
             import autopilot
             import newswatch
@@ -1165,6 +1188,8 @@ class H(BaseHTTPRequestHandler):
     def route(self, path, b):
         if path.startswith("/api/posting/"):  # the owner's own scheduler (posting.py): off until they save a key and switch it on
             return posting_route(path, b)
+        if path.startswith("/api/channelauto/"):  # each channel's own share of Autopilot (channelauto.py)
+            return channelauto_route(path, b)
         if path.startswith("/api/desk/"):  # the owner's task bar and standing advice (ownerdesk.py): notes and advice only, never a switch
             import ownerdesk
 

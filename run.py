@@ -254,7 +254,7 @@ def _best_topic(fmt: str) -> str | None:
     if pinned:
         return pinned
     waiting = _draft_topic(fmt)  # then a written documentary draft that waits for its fact-check: its topic left the queue when it was picked, so without
-    if waiting:                  # this the draft was orphaned by a judge outage and only a hand-made pin brought it back (22 Nov 2026 audit)
+    if waiting and not __import__("channelauto").other_channels_topic(waiting):  # this the draft was orphaned by a judge outage and only a hand-made pin brought it back (22 Nov 2026 audit)
         print(f"  a saved draft waits for its fact-check: {waiting}")
         return waiting
     try:
@@ -586,8 +586,8 @@ def _second_sources(topic: str, arts: list[dict]) -> tuple[bool, dict | None]:
         return False, None
 
 
-def cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
-    return _charged(lambda t: _cmd_doc(t, photo), topic)
+def cmd_doc(topic: str | None = None, photo: bool = False, extra: dict | None = None) -> Path:
+    return _charged(lambda t: _cmd_doc(t, photo, **({"extra": extra} if extra else {})), topic)
 
 
 MIN_VARIETY = 0.55  # share of a documentary's scenes that must show a different picture (Pied Piper showed 28%, Delphi 100%)
@@ -652,7 +652,8 @@ def _set_aside_pending(saved: dict, why: str) -> None:
     print(f"  saved script set aside ({why}): {keep.name}")
 
 
-def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
+def _cmd_doc(topic: str | None = None, photo: bool = False, extra: dict | None = None) -> Path:
+    """`extra`: what the channel adds to the record (channel_options)."""
     import random
 
     saved = _pending_doc() if not topic else None
@@ -672,7 +673,7 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
     if not topic:
         topic = _best_topic("doc")
         if not topic:
-            cmd_research(3)
+            cmd_research(3) if config._owner_niche() else cmd_ideas(5)  # the country research finds folklore: another subject asks for its own
             topic = _best_topic("doc")
         if not topic:
             raise SystemExit("no topics: could not make any ideas")
@@ -687,8 +688,8 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
     arts = arts[:keep]
     src = (arts[0]["title"], "\n\n".join(f"[{a['title']}]\n{a['text']}" for a in arts)) if arts else None
     print(f"  source articles: {', '.join(a['title'] for a in arts) or 'none found (script will be flagged for a human check)'}")
-    attempted, extra = _second_sources(topic, arts) if src else (False, None)
-    gtext = (src[1] + ("\n\n" + extra["text"] if extra else "")) if src else None  # the article text, plus the verified passages when second sources are on
+    attempted, more = _second_sources(topic, arts) if src else (False, None)
+    gtext = (src[1] + ("\n\n" + more["text"] if more else "")) if src else None  # the article text, plus the verified passages when second sources are on
     for attempt in range(4):
         try:
             data = scriptgen.doc_script(topic, grounded=gtext)
@@ -705,10 +706,10 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
             if src:
                 data["sources"] = [f"Wikipedia: {a['title']} (CC BY-SA 4.0), retold in our own words" for a in arts] + [a["url"] for a in arts]
             if attempted:
-                data["sources_extra"] = (extra or {}).get("items", [])
+                data["sources_extra"] = (more or {}).get("items", [])
                 data["sources"] = [*data.get("sources", []), *[i["url"] for i in data["sources_extra"]]]  # addresses only: a page's own title is never written into the public description
-                if extra and extra.get("element"):
-                    data["original_element"] = extra["element"]
+                if more and more.get("element"):
+                    data["original_element"] = more["element"]
             data["anchors"] = anchor_terms(topic, data.get("anchors", []), src[0] if src else "")
             break
         except Exception as e:
@@ -721,6 +722,7 @@ def _cmd_doc(topic: str | None = None, photo: bool = False) -> Path:
         raise SystemExit("could not generate a documentary script")
     if photo:  # realistic invented people (owner's request): the video is held and unapproved, nothing about it goes out until the owner says so
         data.update(art_style="photo", art_first=True, hold=True)
+    data.update(extra or {})
     PENDING_DOC.parent.mkdir(parents=True, exist_ok=True)
     _write_pending({"data": data, "folder": "", "tries": 0})
     return _produce_doc(data)

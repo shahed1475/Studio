@@ -83,7 +83,10 @@ def governed(cfg: dict, now: dt.datetime) -> dict:
         import governor
         import risk
 
-        caps = governor.caps(risk.videos(config.OUT), now, g.get("base"))
+        import channelauto
+
+        on = channelauto.active()
+        caps = governor.caps([(f, m) for f, m in risk.videos(config.OUT) if not channelauto.group(m, on)], now, g.get("base"))  # each channel is judged by its own videos
         governor.record(caps, now)
         return {**cfg, "_caps": caps}
     except Exception:
@@ -150,6 +153,42 @@ def focus_rank(v: dict) -> tuple:
 
 
 NEW_WORK = ("make", "make_short", "make_clip", "make_news")
+
+
+def plan_all(state: dict, cfg: dict, now: dt.datetime, skip=()) -> list[dict]:
+    """plan_actions for the main channel, then once for every channel the owner switched on (channelauto.py). With none switched on it is plan_actions."""
+    import channelauto
+    import risk
+
+    on = channelauto.active()
+    if not on:
+        return plan_actions(state, cfg, now, skip)
+    acts = plan_actions({**state, "videos": [v for v in state["videos"] if not channelauto.group(v, on)]}, cfg, now, skip)
+    metas, new = channelauto.all_metas(), []
+    for cid, s in sorted(on.items(), key=lambda x: channelauto.last_made([m for m in metas if m.get("channel") == x[0]])):  # the channel that waited longest first
+        mine = [m for m in metas if m.get("channel") == cid]
+        ccfg = channelauto.config_for(cid, s, cfg, mine, now)
+        row = risk.pattern([(None, m) for m in mine], now)
+        cstate = {**state, "videos": [v for v in state["videos"] if v.get("channel") == cid], "queue_len": len(channelauto.queue(cid)), "news_pending": 0, "clippable": 0, "winner_due": False,
+                  "platform_level": row["level"], "platform_why": row["evidence"], "platform_content_act": bool(row.get("content_act"))}
+        for a in plan_actions(cstate, ccfg, now, skip):
+            (new if a["do"] in NEW_WORK else acts).append({**a, "channel": cid})
+    return acts if any(a["do"] in NEW_WORK for a in acts) else acts + new[:1]  # one PC and one day of free requests: one new video a pass
+
+
+def _for_channel(act: dict, cfg: dict, now: dt.datetime) -> dict:
+    """The settings an action runs with: its channel's own, or the main ones."""
+    import channelauto
+
+    s = channelauto.active().get(act.get("channel") or "")
+    return channelauto.config_for(act["channel"], s, cfg, [m for m in channelauto.all_metas() if m.get("channel") == act["channel"]], now) if s else cfg
+
+
+def _run_action(act: dict, cfg: dict, now: dt.datetime):
+    import channelauto
+
+    with channelauto.acting_for(act.get("channel") or ""):
+        return EXECUTORS[act["do"]](act["slug"], _for_channel(act, cfg, now), now)
 
 
 def pace_filter(acts: list[dict], state: dict, cfg: dict) -> list[dict]:
@@ -323,7 +362,7 @@ def build_state(now: dt.datetime, cfg: dict) -> dict:
     for m in sorted(config.OUT.glob("*/meta.json")):
         d = json.loads(m.read_text())
         videos.append({
-            "slug": m.parent.name, "format": records.format_of(d, m.parent.name), "source": d.get("source"), "approved": bool(d.get("approved")),
+            "slug": m.parent.name, "channel": d.get("channel"), "format": records.format_of(d, m.parent.name), "source": d.get("source"), "approved": bool(d.get("approved")),
             "unreviewed": (d.get("review") or {}).get("verdict") == "unreviewed",
             "verdict": None if any(c["name"] == "llm_review" and not c["ok"] for c in (d.get("review") or {}).get("checks", [])) else (d.get("review") or {}).get("verdict"),
             "hold": bool(d.get("hold")),
@@ -582,9 +621,13 @@ def do_schedule(slug, cfg, now):
 
 def free_slot(slug: str, fmt: str, cfg: dict, now: dt.datetime) -> dt.datetime | None:
     """The next free publish slot of this format that stays within the weekly cap (YouTube's template-content rule), or None within three weeks."""
-    taken, metas = [], []
-    for m in config.OUT.glob("*/meta.json"):  # only same-format videos block a slot; a Short may publish near a documentary
+    import channelauto
+
+    taken, metas, on = [], [], channelauto.active()
+    for m in config.OUT.glob("*/meta.json"):  # only same-format videos of the same channel block a slot; a Short may publish near a documentary
         d = json.loads(m.read_text())
+        if channelauto.group(d, on) != (cfg.get("channel") or ""):
+            continue
         metas.append(d) if m.parent.name != slug else None
         if m.parent.name != slug and records.format_of(d, m.parent.name) == fmt and d.get("publish_at") and not d.get("hold"):
             taken.append(_parse(d["publish_at"]))
@@ -624,7 +667,7 @@ def do_export(slug, cfg, now):
 def do_ideas(slug, cfg, now):
     import run
 
-    run.cmd_research(3)
+    run.cmd_research(3) if config._owner_niche() else run.cmd_ideas(5)
 
 
 def finish_video(folder: Path) -> None:
@@ -658,20 +701,36 @@ def finish_video(folder: Path) -> None:
         thumbnail.make(folder)
 
 
+def _checked_for_the_owner(folder: Path, extra: dict) -> Path:
+    """Files the video under its channel. One made on hold waits for the owner, and Autopilot leaves held videos alone: it is reviewed here, so the owner sees what the
+    reviewer found. Never approves."""
+    if extra:
+        records.merge(folder, {k: extra[k] for k in ("channel", "hold") if k in extra})
+    if extra.get("hold"):
+        import reviewer
+
+        with llm.cost_scope(folder.name), playbook.acting_as(agents.for_action("review")):
+            reviewer.review(folder)
+    return folder
+
+
 def do_make(slug, cfg, now):
     import run
 
-    folder = run.cmd_doc()
+    saved = run._pending_doc()  # an unfinished film is finished first, whoever it belongs to: its record already names its channel
+    extra = {} if saved else __import__("channelauto").extras(cfg, "doc")
+    folder = run.cmd_doc(extra=extra) if extra else run.cmd_doc()
     finish_video(folder)
-    return folder
+    return _checked_for_the_owner(folder, extra)
 
 
 def do_make_short(slug, cfg, now):
     import run
 
-    folder = run.cmd_make()
+    extra = __import__("channelauto").extras(cfg, "short")
+    folder = run.cmd_make(None, extra) if extra else run.cmd_make()
     finish_video(folder)
-    return folder
+    return _checked_for_the_owner(folder, extra)
 
 
 def do_make_clip(slug, cfg, now):
@@ -766,15 +825,15 @@ def tick(now: dt.datetime | None = None) -> dict:
             _log(f"waiting: {short}")
         for _ in range(MAX_ROUNDS):  # a quick repair (a new title, a set-aside) lets the next video start in the same tick; a re-render ends the tick
             stop, progressed = False, False
-            for a in plan_actions(build_state(now, cfg), cfg, now, skip=worked):
-                key = (a["do"], a["slug"])
+            for a in plan_all(build_state(now, cfg), cfg, now, skip=worked):
+                key = (a["do"], a["slug"], a.get("channel"))
                 if key in seen:
                     continue
                 seen.add(key)
                 progressed = True
                 try:
                     with llm.cost_scope(a["slug"]), playbook.acting_as(agents.for_action(a["do"])):  # what a review, repair or picture check spends is charged to its video
-                        res = EXECUTORS[a["do"]](a["slug"], cfg, now)
+                        res = _run_action(a, cfg, now)
                     actions.append(a)
                     _log(f"ok {a['do']} {a['slug'] or ''}")
                     if a["do"] in ("fix", "polish"):
@@ -791,14 +850,14 @@ def tick(now: dt.datetime | None = None) -> dict:
                         records.update(config.OUT / a["slug"], lambda d: d.__setitem__("autopilot_fails", d.get("autopilot_fails", 0) + 1))
             if stop or not progressed:
                 break
-        for a in plan_actions(build_state(now, cfg), cfg, now, skip=worked):  # the finishing pass: whatever the repairs just approved is scheduled and uploaded now, not 30 minutes later
-            key = (a["do"], a["slug"])
+        for a in plan_all(build_state(now, cfg), cfg, now, skip=worked):  # the finishing pass: whatever the repairs just approved is scheduled and uploaded now, not 30 minutes later
+            key = (a["do"], a["slug"], a.get("channel"))
             if a["do"] not in FINISHING or key in seen:
                 continue
             seen.add(key)
             try:
                 with playbook.acting_as(agents.for_action(a["do"])):
-                    EXECUTORS[a["do"]](a["slug"], cfg, now)
+                    _run_action(a, cfg, now)
                 actions.append(a)
                 _log(f"ok {a['do']} {a['slug'] or ''}")
             except (Exception, SystemExit) as e:
@@ -866,7 +925,10 @@ def plan_view(now: dt.datetime | None = None) -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
     try:
         cfg = governed(load_config(), now)
-        videos = build_state(now, cfg)["videos"]
+        import channelauto
+
+        on = channelauto.active()
+        videos = [v for v in build_state(now, cfg)["videos"] if not channelauto.group(v, on)]  # the main channel's slots; the others have their own (channelauto.py)
         return {"governor": cfg.get("_caps"), "rows": [r for r in planner.rows(cfg, videos, now) if r["at"] <= (now + dt.timedelta(days=9)).strftime("%Y-%m-%dT%H:%M:%SZ")],
                 "needs": planner.needs(cfg, videos, now), "prepare_hours": cfg["prepare_hours"], "review_hours": cfg["review_window_hours"], "per_day": {"doc": cfg["uploads_per_day"], "short": cfg["shorts_per_day"]}}
     except Exception:

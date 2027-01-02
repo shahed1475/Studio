@@ -983,12 +983,12 @@ const PLAN_WORDS={uploaded:"Handed off to your scheduler",scheduled:"Scheduled",
 const PROBLEM_WORDS={title_matches:"the title promises too much",duplicate_title:"the title is too like another",visual_review:"some pictures do not fit",variety_script:"the opening or ending is like another video",invented_facts:"facts the source does not support",claims:"claims to check",grounded:"no source article"};
 async function autopilot(m){
   if(!editing||!AP){try{await apRefresh()}catch(e){return}}
-  const A=AP,c=A.config,last=A.status.last_tick,busy=!!running()||A.status.running;
+  const A=AP,c=A.config,last=A.status.last_tick,busy=!!running()||A.status.running;setTimeout(()=>{if(!S.tenant){caPaint();caLoad()}else document.getElementById("chauto")?.remove()},0);
   if(!apSlots)apSlots=c.slots.map(x=>({...x}));if(!apShort)apShort=c.short_slots.map(x=>({...x}));
   const warn=[];if(!S.health.ollama)warn.push("No model is set up for the script writer. Open Settings and turn on the free OpenRouter models.");if(!A.timer_installed)warn.push("The 30 minute timer is not installed. Run ./scripts/install-timers.sh once so autopilot runs by itself.");
   const did=last?last.actions.reduce((a,x)=>(a[x.do]=(a[x.do]||0)+1,a),{}):{};
   m.innerHTML=`<div class="head"><h1>Autopilot</h1><p class="sub">Picks topics, makes videos, checks them and schedules them. Every video waits for a public time, so you can stop it before it goes live.</p></div>
-  <div class="seg" role="tablist" aria-label="Autopilot sections">${[["overview","Overview",A.needs_you.length],["schedule","Schedule",A.scheduled.length],["rules","Rules",0],["research","Research",0]].map(([k,l,n])=>`<button type="button" role="tab" id="aps-${k}" aria-selected="${apSub===k}" aria-controls="apwrap" onclick="apSubSet('${k}')">${l}${n?`<small>${n}</small>`:""}</button>`).join("")}</div>
+  <div class="seg" role="tablist" aria-label="Autopilot sections">${[["overview","Overview",A.needs_you.length],["schedule","Schedule",A.scheduled.length],["channels","Channels",0],["rules","Rules",0],["research","Research",0]].map(([k,l,n])=>`<button type="button" role="tab" id="aps-${k}" aria-selected="${apSub===k}" aria-controls="apwrap" onclick="apSubSet('${k}')">${l}${n?`<small>${n}</small>`:""}</button>`).join("")}</div>
   <div id="apwrap" data-sub="${apSub}" role="tabpanel" aria-labelledby="aps-${apSub}">
   <div class="panel switch-row" data-ap="overview"><div class="grow stack" style="gap:4px"><h2>Autopilot is ${c.enabled?"on":"off"}</h2><p class="sub">${c.enabled?"It works in the background, one pass every 30 minutes.":"Nothing runs by itself until you turn this on."}</p></div>
     <button class="btn ${c.enabled?"quiet":""}" onclick="apSet({enabled:${!c.enabled}})">${c.enabled?"Turn off":"Turn on"}</button>
@@ -1013,6 +1013,8 @@ async function autopilot(m){
   ${(A.repairing||[]).length?`<details class="sec" data-ap="overview"><summary><h2 style="display:inline">Autopilot is repairing (${A.repairing.length})</h2></summary><div class="panel"><div class="rows">${A.repairing.map(v=>`<div><div class="grow"><div class="ttl">${esc(v.title)}</div><div class="mute">${esc(v.why.map(w=>w.slice(0,140)).join(" | ")||"waiting for its first check")}</div></div>${verdictBadge(v.verdict)}</div>`).join("")}</div></div></details>`:""}
 
   <div class="sec" data-ap="schedule"><h2>Scheduled</h2><div class="panel">${A.scheduled.length?`<div class="rows">${A.scheduled.map(v=>`<div><div class="grow"><div class="ttl">${esc(v.title)}</div><div class="mute">${v.format==="doc"?"Documentary":"Short"}, public ${esc(v.us)} US Eastern, ${otherTime(v)}</div></div>${v.fails>=3?badge("Stopped after 3 failures, press Release","bad"):v.hold?badge("On hold","warn"):v.uploaded?badge("Uploaded, goes public on time","ok"):badge(v.final_check==="passed"?"Final check passed, uploads shortly before":v.final_check==="failed"?"Final check failed, being repaired":"Final check before it uploads","mute")}${v.uploaded?"":`<button class="btn quiet sm" onclick="apHold('${v.slug}',${v.hold||v.fails>=3?false:true})">${v.hold||v.fails>=3?"Release":"Hold"}</button>`}<button class="btn quiet sm" onclick="go('videos',{slug:'${v.slug}'})">Open</button></div>`).join("")}</div>`:empty("calendar-check","Nothing scheduled","Videos that pass the reviewer get the next free slot automatically.")}</div></div>
+
+  <div class="sec" data-ap="channels" id="chauto"><div class="skel" style="height:160px"></div></div>
 
   <div class="sec" data-ap="rules"><h2>Rules</h2><div class="panel pad stack">
     <div class="fld">
@@ -1104,6 +1106,21 @@ async function autopilot(m){
     ${A.proposals.length?`<h2 style="margin:22px 0 10px">Video ideas from the news</h2><div class="panel rows">${A.proposals.map(t=>`<div><div class="grow ttl">${esc(t.topic)}</div><button class="btn quiet sm" data-t="${esc(t.topic)}" data-s="${esc(JSON.stringify(t.sources))}" data-w="${esc(t.week)}" onclick="apNews(this)">Make a video</button></div>`).join("")}</div>`:""}
     ${A.news_queue.length?`<h2 style="margin:22px 0 10px">Queued news videos</h2><div class="panel rows">${A.news_queue.map(t=>`<div><div class="grow ttl">${esc(t.topic)}</div><button class="btn quiet sm" data-t="${esc(t.topic)}" ${busy?"disabled":""} onclick="job('newsvideo',[this.dataset.t])">Make it now</button></div>`).join("")}</div><p class="help" style="margin-top:8px">Autopilot makes these when it has room. News videos always wait for your approval.</p>`:""}
   </div></div>`;
+}
+/* each channel's own share of Autopilot (channelauto.py) */
+let CA=null;
+async function caCall(what,body){if(what==="topic"&&!body.topic.trim())return;CA=await api("/api/channelauto/"+what,body);editing=false;caPaint()}
+async function caLoad(){if(!document.getElementById("chauto"))return;try{CA=await api("/api/channelauto")}catch(e){const b=document.getElementById("chauto");if(b)b.innerHTML="";return}if(!editing)caPaint()}
+function caPaint(){
+  const b=document.getElementById("chauto");if(!b||!CA)return;
+  const open=new Set([...b.querySelectorAll("details[open]")].map(d=>d.dataset.id)),opts=(n,cur)=>Array.from({length:n+1},(_,i)=>`<option ${i===cur?"selected":""}>${i}</option>`).join("");
+  b.innerHTML=`<h2>Channels</h2><p class="sub">The main channel follows the Rules tab. Switch on another channel and Autopilot makes videos for it from its own topics, one at a time.${CA.autopilot?"":" Autopilot itself is off, so nothing starts yet."}</p>
+  <div class="panel rows" style="margin-top:12px">${CA.channels.map(c=>{const id=esc(c.id);return c.can?`<div class="cauto"><div class="grow"><div class="ttl">${esc(c.name)}</div><div class="mute">${esc(c.about)}.${c.waits_for_you?" Every video waits for your approval.":""}</div>${c.why?`<div class="mute"><b>Paused:</b> ${esc(c.why)}</div>`:""}
+    <div class="canum">${c.most.short?`<label>Shorts a week <select onchange="caCall('save',{id:'${id}',short:+this.value})">${opts(c.most.short,c.short)}</select></label>`:""}${c.most.doc?`<label>Long videos a week <select onchange="caCall('save',{id:'${id}',doc:+this.value})">${opts(c.most.doc,c.doc)}</select></label>`:""}</div>
+    <details data-id="${id}" ${open.has(c.id)?"open":""}><summary>${c.topics.length} topic${c.topics.length===1?"":"s"} waiting</summary><div class="catop">${c.topics.map(t=>`<div><span class="grow">${esc(t)}</span><button type="button" class="btn quiet sm" aria-label="Remove ${esc(t)}" data-t="${esc(t)}" onclick="caCall('remove',{id:'${id}',topic:this.dataset.t})">Remove</button></div>`).join("")}
+      <form onsubmit="event.preventDefault();caCall('topic',{id:'${id}',topic:this.t.value})"><input name="t" maxlength="120" aria-label="New topic for ${esc(c.name)}" placeholder="Add a topic" oninput="editing=true"><button class="btn quiet">Add</button></form>
+      <p class="mute">When the list runs low, Autopilot finds new topics for this channel by itself.</p></div></details></div>
+    <button type="button" class="btn ${c.on?"quiet":""}" aria-label="${c.on?"Turn off":"Turn on"} ${esc(c.name)}" onclick="caCall('save',{id:'${id}',on:${!c.on}})">${c.on?"Turn off":"Turn on"}</button></div>`:`<div><div class="grow"><div class="ttl">${esc(c.name)}</div><div class="mute">Made by hand for now. Autopilot cannot make this kind by itself yet.</div></div></div>`}).join("")}</div>`;
 }
 function apSubSet(k){
   apSub=k;safe(()=>sessionStorage.setItem("apSub",k));
