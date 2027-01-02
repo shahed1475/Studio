@@ -303,7 +303,7 @@ button.wd{cursor:pointer}button.wd:hover{transform:translateY(-2px);border-color
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="/static/studio.css?v=7">
+<link rel="stylesheet" href="/static/studio.css?v=8">
 </head>
 <body>
 <div class="shell">
@@ -312,7 +312,6 @@ button.wd{cursor:pointer}button.wd:hover{transform:translateY(-2px);border-color
     <nav id="nav" aria-label="Main"><i class="pill" id="pill" aria-hidden="true"></i><div id="navlist"></div></nav>
     <div class="side-foot">
       <button type="button" class="runbox" id="runbox" onclick="go('live',{slug:null})" aria-live="polite"></button>
-      <nav id="nav3" aria-label="Tools"></nav>
       <nav id="nav2" aria-label="Settings"></nav>
     </div>
   </aside>
@@ -334,16 +333,19 @@ button.wd{cursor:pointer}button.wd:hover{transform:translateY(-2px);border-color
       <button type="button" class="tswitch" id="tswitch" role="switch" aria-checked="false" aria-label="Night mode" onclick="toggleTheme(event)"><span class="knob"><i style="--i:url(/static/icons/sun.svg)"></i><i style="--i:url(/static/icons/moon.svg)"></i></span></button>
     </header>
     <div id="sentinel" aria-hidden="true"></div>
+    <nav id="subnav" aria-label="On this page"></nav>
     <main id="main"><div class="stack"><div class="skel" style="height:34px;width:40%"></div><div class="skel" style="height:110px"></div><div class="skel" style="height:90px"></div></div></main>
   </div>
 </div>
 <div id="toasts" aria-live="polite" aria-atomic="false"></div>
 <nav id="tabbar" aria-label="Main"></nav>
-<div id="sheet" aria-hidden="true"><div class="scrim" onclick="sheet(false)"></div><div class="card" id="sheetcard"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-const NAV=[["home","Home","squares-four"],["live","Live","broadcast"],["videos","Videos","film-strip"],["autopilot","Autopilot","robot"],["desk","Tasks","list-checks"],["create","Create","magic-wand"],["growth","Growth","sparkle"],["activity","Activity","pulse"],["youtube","YouTube","youtube-logo"]]; const TOOLS=[["footage","Footage","film-slate"],["channels","Channels","users-three"],["downloads","Downloads","download-simple"],["reports","Reports","books"]]; const SET=["settings","Settings","gear-six"];
+/* Five places. Everything else is a tab inside one of them, so each page keeps its old address (#live, #footage, ...). */
+const NAV=[["home","Home","squares-four"],["create","Make","magic-wand"],["videos","Videos","film-strip"],["autopilot","Schedule","robot"]]; const SET=["settings","Settings","gear-six"];
+const TABS={home:[["home","Overview"],["live","Live"],["activity","Activity"]],create:[["create","New video"],["tools","Free tools"],["footage","Footage"],["desk","Tasks"]],videos:[["videos","All videos"],["growth","Growth"]],autopilot:[["autopilot","Autopilot"],["posting","Posting"]],settings:[["settings","Keys and money"],["channels","Channels"],["youtube","YouTube"],["health","Health"],["reports","Reports"],["downloads","Downloads"]]};
+const placeOf=t=>Object.keys(TABS).find(k=>TABS[k].some(x=>x[0]===t))||"home";
 let weekDone=false;
 let apSub=(()=>{try{return sessionStorage.getItem('apSub')||'overview'}catch(e){return 'overview'}})();
 function hashSlug(){try{const p=location.hash.slice(1).split("/")[1];return p?decodeURIComponent(p):null}catch(e){return null}}  // a malformed link must never stop the page (24 Nov 2026 review)
@@ -380,7 +382,6 @@ const empty=(icon,title,text,btn="")=>`<div class="empty">${ico(icon)}<b>${title
 
 function setTheme(t){safe(()=>localStorage.setItem("theme",t));document.documentElement.dataset.theme=t;const l=document.getElementById("themelbl");if(l)l.textContent=t==="dark"?"Switch to light":"Switch to dark";
   const sw=document.getElementById("tswitch");if(sw)sw.setAttribute("aria-checked",t==="dark");const mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=t==="dark"?"#0a1220":"#eef2f8"}
-function sheet(o){const e=document.getElementById("sheet");o=o===undefined?!e.classList.contains("open"):o;e.classList.toggle("open",o);e.setAttribute("aria-hidden",!o)}
 async function logout(){await fetch("/logout",{method:"POST"});location.href="/login"}
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 function toggleTheme(ev){
@@ -395,7 +396,7 @@ function toggleTheme(ev){
 }
 setTheme(safe(()=>localStorage.getItem("theme"))||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
 
-function go(t,opts={}){sheet(false);weekDone=false;window.scrollTo(0,0);if(opts.slug!==undefined)openSlug=opts.slug;tab=t;location.hash=t+(t==="videos"&&openSlug?"/"+encodeURIComponent(openSlug):"");clearInterval(logTimer);render(true)}
+function go(t,opts={}){weekDone=false;window.scrollTo(0,0);if(opts.slug!==undefined)openSlug=opts.slug;tab=t;location.hash=t+(t==="videos"&&openSlug?"/"+encodeURIComponent(openSlug):"");clearInterval(logTimer);render(true)}
 async function job(cmd,args=[]){const r=await api("/api/job",{cmd,args});openJob=r.id;toast("Started. It keeps running if you close this page.");await refresh(true);go("activity")}
 
 async function refresh(force){
@@ -408,17 +409,15 @@ async function refresh(force){
   render();
 }
 function chrome(){
-  if(S.tenant&&!NAV.some(n=>n[0]==="niche"))NAV.splice(4,0,["niche","Niche","list-checks"]);
-  if(S.tenant){for(const k of ["downloads","reports"]){const d=TOOLS.findIndex(n=>n[0]===k);if(d>=0)TOOLS.splice(d,1)}}  // the downloader and the Reports page are the owner's own tools: user studios never get them
-  const c=S.counts["needs review"],r=running();
-  document.getElementById("navlist").innerHTML=NAV.map(([k,l,i])=>`<button class="${tab===k?"on":""}" onclick="go('${k}',{slug:null})" ${tab===k?'aria-current="page"':""}>${ico(i)}<span class="t">${l}</span>${k==="videos"&&c?`<span class="count">${c}</span>`:""}${k==="autopilot"&&S.autopilot.needs_you?`<span class="count">${S.autopilot.needs_you}</span>`:""}${k==="growth"&&S.agent&&S.agent.unread?`<span class="count">${S.agent.unread}</span>`:""}</button>`).join("");
-  document.getElementById("nav3").innerHTML=TOOLS.map(([k,l,i])=>`<button class="${tab===k?"on":""}" onclick="go('${k}',{slug:null})" ${tab===k?'aria-current="page"':""}>${ico(i)}<span class="t">${l}</span></button>`).join("");
-  document.getElementById("nav2").innerHTML=(([k,l,i])=>`<button class="${tab===k?"on":""}" onclick="go('${k}',{slug:null})" ${tab===k?'aria-current="page"':""}>${ico(i)}<span class="t">${l}</span></button>`)(SET);
-  const au=S.auth&&S.auth.on, bt=(k,l,i,x="")=>`<button class="${tab===k?"on":""}" onclick="go('${k}',{slug:null})">${ico(i)}<span class="t">${l}</span>${x}</button>`;
-  document.getElementById("nav2").innerHTML+=au?`<button class="logout" onclick="logout()">${ico("sign-out")}<span class="t">Sign out</span></button>`:"";
-  const nv=S.autopilot.needs_you,gv=S.agent&&S.agent.unread,more=["create","growth","activity","youtube","settings","footage","channels","downloads","reports","niche","desk"].includes(tab);
-  document.getElementById("tabbar").innerHTML=NAV.slice(0,4).map(([k,l,i])=>bt(k,l,i,k==="videos"&&c?`<span class="count">${c}</span>`:k==="autopilot"&&nv?`<span class="count">${nv}</span>`:"")).join("")+`<button class="${more?"on":""}" onclick="sheet()" aria-haspopup="true">${ico("dots-three")}<span class="t">More</span>${gv?`<span class="count">${gv}</span>`:""}</button>`;
-  document.getElementById("sheetcard").innerHTML=`<div class="state"><b>${r||S.autopilot.busy?"Working":"Idle"}</b>${r?esc(r.cmd):S.autopilot.busy?"Autopilot or a repair is running":"Nothing is running"}</div>`+[...NAV.slice(4),...TOOLS,SET].map(([k,l,i])=>bt(k,l,i,k==="growth"&&gv?`<span class="count">${gv}</span>`:"")).join("")+[["/now","Right now","pulse"],["/footage","Footage clips","film-strip"],["/channels","Channels","squares-four"]].map(([h,l,i])=>`<button onclick="location.href='${h}'">${ico(i)}<span class="t">${l}</span></button>`).join("")+(au?`<button onclick="logout()">${ico("sign-out")}<span class="t">Sign out</span></button>`:"");
+  if(S.tenant&&!TABS.create.some(n=>n[0]==="niche")){TABS.create.splice(1,0,["niche","Niche"]);const own=["downloads","reports","posting","tools"];for(const k in TABS)TABS[k]=TABS[k].filter(n=>!own.includes(n[0]))}  // these are the owner's own tools: user studios never get them
+  const c=S.counts["needs review"],r=running(),nv=S.autopilot.needs_you,gv=S.agent&&S.agent.unread,place=placeOf(tab),au=S.auth&&S.auth.on;
+  const count={videos:(c||0)+(gv||0),autopilot:nv},bub=n=>n?`<span class="count">${n}</span>`:"";
+  const bt=([k,l,i])=>`<button class="${place===k?"on":""}" onclick="go('${k}',{slug:null})" ${place===k?'aria-current="page"':""}>${ico(i)}<span class="t">${l}</span>${bub(count[k])}</button>`;
+  document.getElementById("navlist").innerHTML=NAV.map(bt).join("");
+  document.getElementById("nav2").innerHTML=bt(SET)+(au?`<button class="logout" onclick="logout()">${ico("sign-out")}<span class="t">Sign out</span></button>`:"");
+  document.getElementById("tabbar").innerHTML=[...NAV,SET].map(bt).join("");
+  const sub={videos:c,growth:gv,autopilot:nv},bar=document.getElementById("subnav"),html=TABS[place].map(([k,l])=>`<button type="button" class="${tab===k?"on":""}" ${tab===k?'aria-current="page"':""} onclick="go('${k}',{slug:null})">${l}${bub(sub[k])}</button>`).join("")+(au&&place==="settings"?`<button type="button" class="logout phone" onclick="logout()">Sign out</button>`:"");
+  if(bar.dataset.h!==html){bar.dataset.h=html;bar.innerHTML=html;const on=bar.querySelector(".on");if(on&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=on.offsetLeft-16}
   document.documentElement.classList.toggle("busy",!!r);
   movePill();topbarPaint();
   const lvOn=wasBusy(),dock=document.getElementById("runbox"),busyNow=!!r||lvOn||!!S.autopilot.busy;
@@ -430,8 +429,8 @@ function chrome(){
 function render(force){
   if(!S)return;chrome();
   const m=document.getElementById("main");
-  ({home,live,videos,create,niche,autopilot,growth,activity,youtube,settings,footage,channels,downloads,reports,desk})[tab]?.(m);
-  if(tab==="home"){loadRisk();paintHomeLive()}
+  ({home,live,videos,create,niche,autopilot,growth,activity,youtube,settings,footage,channels,downloads,reports,desk,tools,posting,health})[tab]?.(m);
+  if(tab==="home")paintHomeLive();if(tab==="health")loadRisk()
   if(tab==="videos"&&!weekDone){weekDone=true;requestAnimationFrame(()=>document.querySelector(".week .wd.today")?.scrollIntoView({inline:"center",block:"nearest"}))}  // the week strip opens on today, once per visit
   if(force===true){[...m.children].forEach((c,i)=>{c.classList.remove("rise");void c.offsetWidth;c.classList.add("rise");c.style.setProperty("--i",Math.min(i,9))});countUp(m)}
   setTheme(document.documentElement.dataset.theme);
@@ -449,7 +448,7 @@ function movePill(){
   if(!pillReady){pillReady=true;requestAnimationFrame(()=>requestAnimationFrame(()=>pill.classList.add("ready")))}
 }
 function topbarPaint(){
-  const cur=[...NAV,...TOOLS,SET].find(n=>n[0]===tab),tt=document.getElementById("tbtitle");
+  const cur=[...NAV,SET].find(n=>n[0]===placeOf(tab)),tt=document.getElementById("tbtitle");
   if(tt&&cur)tt.innerHTML=ico(cur[2])+`<span>${esc(cur[1])}</span>`;
   const lp=document.getElementById("tblive");
   if(lp){const on=wasBusy()||!!running();lp.innerHTML=`${ico("broadcast","pic")}<span class="dot-live ${on?"on":""}"></span><span>${on?esc((L&&L.stage&&VERB[L.stage.key])||"Working"):"Idle"}</span>`}
@@ -741,31 +740,50 @@ async function loadRisk(){
     box.innerHTML=`<h2>Risks <span class="mute" style="font-weight:500;font-size:14px">${R.summary.act.length} need action, ${R.summary.watch.length} to watch, ${R.summary.ok} fine</span></h2><div class="panel rows">${open.map(one).join("")}${fine.length?`<details class="rk"><summary><span class="ttl grow">${fine.length} checks are fine</span>${badge("OK","ok")}</summary><div class="rkb">${fine.map(r=>`<p class="mute"><b>${esc(r.name)}.</b> ${esc(r.evidence)}</p>`).join("")}</div></details>`:""}</div>`}catch(e){box.innerHTML=""}
 }
 function home(m){
-  const n=nextStep(),c=S.counts,h=S.health,y=S.youtube;
-  const check=(ok,label,fix,go_)=>`<div><div class="grow"><span class="ttl">${label}</span></div>${ok?badge("Ready","ok"):`<button class="btn quiet sm" onclick="${go_}">${fix}</button>`}</div>`;
-  m.innerHTML=`<div class="head"><h1>Home</h1><p class="sub">${esc(S.niche.name)}. Everything the automation did, and what to do next.</p></div>
-  <div class="panel next"><span class="nic" aria-hidden="true">${ico(n.icon,"lg")}</span><div class="grow stack" style="gap:4px"><h2>${n.title}</h2><p class="sub">${n.text}</p></div>${n.btn}</div>
+  const n=nextStep();
+  m.innerHTML=`<div class="hero"><h1>${n.title}</h1><p class="sub">${n.text}</p>${n.btn}</div>
   <button type="button" class="panel livestrip" id="homelive" onclick="go('live',{slug:null})" aria-label="Open the live view"></button>
-
-  <div class="sec"><h2>Pipeline</h2>
-    <div class="panel pipe">
-      <div><div class="n mono">${S.queue.length}</div><div class="l">Topics waiting</div></div>
-      <div><div class="n mono">${c["needs review"]}</div><div class="l">Drafts in progress</div></div>
-      <div><div class="n mono">${c.approved}</div><div class="l">Approved, not handed off</div></div>
-      <div><div class="n mono">${c.uploaded}</div><div class="l">Handed off</div></div>
-    </div></div>
-
-  <div class="sec" id="riskbox"></div>
-
-  <div class="sec"><h2>Setup check</h2>
-    <div class="panel rows">
-      ${check(h.ollama,`Script writer <span class="mute">(${esc(h.model)})</span>`,"Open Settings","go('settings')")}
-      ${check(h.ffmpeg,"Video renderer","Install ffmpeg","go('settings')")}
-      ${check(!!y.token,"YouTube channel","Connect","go('youtube')")}
-    </div></div>
-
   ${homeVideos()}`;
 }
+/* ---------- Health: what is set up, and the standing risks ---------- */
+function health(m){
+  const h=S.health,y=S.youtube,check=(ok,label,fix,go_)=>`<div><div class="grow"><span class="ttl">${label}</span></div>${ok?badge("Ready","ok"):`<button class="btn quiet sm" onclick="${go_}">${fix}</button>`}</div>`;
+  m.innerHTML=`<div class="head"><h1>Health</h1><p class="sub">What is set up, and the risks the studio watches.</p></div>
+  <div class="panel rows">
+      ${check(h.ollama,`Script writer <span class="mute">(${esc(h.model)})</span>`,"Open Settings","go('settings')")}
+      ${check(h.ffmpeg,"Video renderer","Install ffmpeg","go('settings')")}
+      ${check(!!y.token,"YouTube numbers (read only)","Connect","go('youtube')")}
+  </div>
+  <div class="sec" id="riskbox"></div>`;
+}
+/* ---------- Free tools (toolbox.py, config/tools.json) ---------- */
+async function tools(m){
+  if(document.getElementById("toolrows"))return;  // nothing on this page changes while you read it
+  m.innerHTML=`<div class="head"><h1>Free tools</h1><p class="sub">The free tool chosen for each job. Most of them are already built in; the rest open beside the studio.</p></div><div class="panel rows" id="toolrows"><div class="skel" style="height:200px"></div></div>`;
+  let d;try{d=await api("/api/tools")}catch(e){return}const b=document.getElementById("toolrows");if(!b)return;
+  b.innerHTML=d.jobs.map(t=>`<details class="rk"><summary><span class="grow"><span class="ttl">${esc(t.job)}</span><span class="mute toolpick">${esc(t.pick)}, instead of ${esc(t.instead)}</span></span><span class="mute">${esc(t.where)}</span></summary><div class="rkb"><p>${esc(t.how)}</p>${t.note?`<p class="mute">${esc(t.note)}</p>`:""}${t.others?`<p class="mute">Also good: ${esc(t.others)}.</p>`:""}${t.licence?`<p class="mute">Licence: ${esc(t.licence)}</p>`:""}${url(t.url)?`<div><a class="btn quiet sm" target="_blank" rel="noopener" href="${esc(t.url)}">Open ${esc(t.pick.split(" and ")[0].split(",")[0].length<22?t.pick.split(" and ")[0].split(",")[0]:"it")}</a></div>`:""}</div></details>`).join("")+`<p class="mute" style="display:block">Checked ${esc(d.checked)}.</p>`;
+}
+/* ---------- Posting (posting.py): finished videos into the owner's own scheduler ---------- */
+let PO=null,poAcc=null;
+const POST_STATE={draft:["Waiting for you there","warn"],schedule:["Scheduled","ok"],unknown:["Check your scheduler","warn"],failed:["Not sent","bad"],skipped:["Skipped","mute"]},PLAT=p=>({youtube:"YouTube",tiktok:"TikTok",facebook:"Facebook",instagram:"Instagram",threads:"Threads",pinterest:"Pinterest",x:"X"})[p]||p;
+async function posting(m){
+  if(editing&&document.getElementById("po_root"))return;
+  let d;try{d=await api("/api/posting")}catch(e){return}PO=d;if(tab!=="posting")return;
+  const pk=d.packages,acc=(ch,p)=>{const cur=(d.accounts[ch]||{})[p]||"",list=(poAcc||[]).filter(a=>a.platform===p);return poAcc?`<select aria-label="${esc(PLAT(p))} account for ${esc(ch)}" onchange="poPick('${esc(ch)}','${esc(p)}',this.value)"><option value="">Do not post</option>${list.map(a=>`<option value="${esc(a.id)}" ${a.id===cur?"selected":""}>${esc(a.name)}</option>`).join("")}${cur&&!list.some(a=>a.id===cur)?`<option value="${esc(cur)}" selected>An account that is not connected now</option>`:""}</select>`:`<span class="mute">${cur?"Chosen":"Not chosen"}</span>`};
+  m.innerHTML=`<div id="po_root"><div class="head"><h1>Posting</h1><p class="sub">${d.on?(d.mode==="schedule"?"On. Each finished video is booked in your scheduler for its planned time.":"On. Each finished video waits in your scheduler as a draft until you confirm it."):"Off. Finished videos stay in the handoff folder. Connect your own scheduler and the studio fills it for you."}</p></div>
+  <div class="panel pad stack"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h2 class="grow">Your scheduler</h2><button class="btn ${d.on?"quiet":""}" id="po_on" ${d.has_key||d.on?"":"disabled"} onclick="poSave({on:${!d.on}})">${d.on?"Switch off":"Switch on"}</button></div>
+    <div class="fld"><div><label for="po_url">Address</label><input id="po_url" value="${esc(d.url)}" spellcheck="false" oninput="editing=true"></div><div><label for="po_key">API key</label><input id="po_key" type="password" autocomplete="new-password" spellcheck="false" placeholder="${d.has_key?"Saved and hidden":"From Postiz: Settings, Public API"}" oninput="editing=true"></div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="poKey()">Save</button><button class="btn quiet" id="po_find" ${d.has_key?"":"disabled"} onclick="poFind(this)">Show my accounts</button></div>
+    <label class="tick"><input type="checkbox" id="po_mode" ${d.mode==="schedule"?"checked":""} onchange="poSave({mode:this.checked?'schedule':'draft'})"> Book each video for its planned time without asking me</label>
+    <p class="help">Postiz is free and runs on your PC. The steps are in docs/POSTING.md.</p></div>
+  <div class="sec"><h2>Which account gets what</h2><div class="panel rows">${d.channels.map(c=>`<div class="poch"><span class="ttl">${esc(c.name)}</span><div class="poacc">${c.platforms.map(p=>`<div><span class="mute">${esc(PLAT(p))}</span>${acc(c.id,p)}</div>`).join("")}</div></div>`).join("")||`<div class="mute">No channel has a platform yet.</div>`}</div>${Object.keys(d.notes).length?`<details class="ponotes"><summary class="mute">What each platform asks for</summary>${Object.entries(d.notes).map(([p,n])=>`<p class="mute"><b>${esc(PLAT(p))}.</b> ${esc(n)}</p>`).join("")}</details>`:""}</div>
+  <div class="sec"><h2>Finished videos</h2><div class="panel rows">${pk.length?pk.map(v=>{const wait=v.platforms.some(x=>!x.state||["failed","skipped"].includes(x.state)),un=v.platforms.some(x=>x.state==="unknown");return `<div style="align-items:flex-start;flex-wrap:wrap"><div class="grow"><span class="ttl">${esc(v.title)}</span><div class="popl">${v.platforms.map(x=>`<span title="${esc(x.why||"")}">${esc(PLAT(x.platform))} ${x.state?badge(...(POST_STATE[x.state]||[x.state,"mute"])):badge("Not sent yet","mute")}</span>`).join("")}</div>${v.platforms.filter(x=>x.why&&x.state&&x.state!=="schedule"&&x.state!=="draft").map(x=>`<div class="mute">${esc(PLAT(x.platform))}: ${esc(x.why)}</div>`).join("")}</div>${d.on&&wait?`<button class="btn quiet sm" onclick="poSend('${esc(v.slug)}',false,this)">Send</button>`:""}${d.on&&un?`<button class="btn quiet sm" onclick="poSend('${esc(v.slug)}',true,this)">It is not there, send again</button>`:""}</div>`}).join(""):empty("upload-simple","No finished videos yet","A video appears here once it is approved and handed off.")}</div></div></div>`;
+}
+async function poSave(o){try{await api("/api/posting/save",o)}catch(e){editing=false;return posting(document.getElementById("main"))}editing=false;toast("Saved");posting(document.getElementById("main"))}
+async function poKey(){await poSave({url:document.getElementById("po_url").value,key:document.getElementById("po_key").value})}
+async function poFind(b){b.disabled=true;try{poAcc=(await api("/api/posting/accounts",{})).accounts}catch(e){b.disabled=false;return}toast(poAcc.length?"Choose an account for each platform":"No account is connected in your scheduler yet");editing=false;posting(document.getElementById("main"))}
+async function poPick(ch,p,id){const row={...(PO.accounts[ch]||{}),[p]:id};await poSave({accounts:{[ch]:row}})}
+async function poSend(slug,again,b){b.disabled=true;b.textContent="Sending…";try{await api("/api/posting/send",{slug,again})}catch(e){}posting(document.getElementById("main"))}
 function vcard(v){return`<button class="vcard" title="${esc(whenText(v))}" onclick="go('videos',{slug:'${v.slug}'})"><div class="thumb" style="background-image:url('${posterUrl(v)}')"></div><div class="meta"><div class="ttl">${esc(v.title)}</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${stateBadge(v.state)}<span class="mute">${v.format==="doc"?"Documentary":"Short"}</span></div></div></button>`}
 
 /* ---------- Videos ---------- */
@@ -865,6 +883,7 @@ function videos(m){
           <h2>Next</h2>
           ${v.state==="needs review"?`<p class="sub">Watch the whole video first. Approving tells the system you checked it.</p><div><button class="btn" onclick="approve('${v.slug}')">${ico("check-circle")}I watched it, approve</button></div>`:""}
           ${v.state==="approved"?(v.exported_to?`<p class="sub">Handed off to your publishing platform: <span class="mono">${esc(v.exported_to)}</span></p>`:`<p class="sub">Autopilot hands it off after its final check. You can hand it off now: video, thumbnail, captions and post text go into the handoff folder for your platform.</p><div><button class="btn" onclick="handoff('${v.slug}')">${ico("upload-simple")}Hand off now</button></div>`):""}
+          ${v.mb>0&&can?`<p class="sub">To change it by hand, download it, edit it in <a target="_blank" rel="noopener" href="https://opencut.app">OpenCut</a> and put your version back. It is checked again before it goes out.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn quiet" href="/video/${esc(v.slug)}" download="${esc(v.slug)}.mp4">Download</a><button class="btn quiet" id="repbtn" onclick="document.getElementById('repfile').click()">Replace with my edit</button><input id="repfile" type="file" accept="video/mp4" hidden onchange="replaceVideo('${v.slug}',this)"></div>`:""}
           ${v.state==="uploaded"?`<p class="sub">This video is on your channel.</p><div><a class="btn quiet" target="_blank" rel="noopener" href="https://youtu.be/${esc(v.video_id)}">Open on YouTube</a></div>`:""}
         </div></div>
       <div class="panel pad stack"><h2>Title and description</h2>
@@ -921,6 +940,9 @@ async function chooseThumb(slug,n){await api("/api/thumbs/choose",{slug,n});toas
 async function approve(slug){await api("/api/video/approve",{slug});toast("Approved. It goes to your publishing platform after its final check.");refresh(true)}
 async function saveMeta(slug){await api("/api/video/update",{slug,title:document.getElementById("et").value,description:document.getElementById("ed").value});editing=false;toast("Saved");refresh(true)}
 function handoff(slug){job("export",[slug])}
+async function replaceVideo(slug,el){const f=el.files[0];if(!f)return;const b=document.getElementById("repbtn");b.disabled=true;b.textContent="Uploading…";
+  try{const r=await fetch("/api/video/replace?slug="+encodeURIComponent(slug),{method:"PUT",headers:{"Content-Type":"video/mp4"},body:f}),j=await r.json();toast(j.error||"Replaced. The reviewer checks it next.");if(!j.error)job("review",[slug])}catch(e){toast("The upload did not finish. Your old video is still here.")}
+  b.disabled=false;b.textContent="Replace with my edit";el.value="";refresh(true)}
 
 /* ---------- Create ---------- */
 function capNote(){
@@ -1059,7 +1081,7 @@ async function autopilot(m){
       <div class="rows">${(A.comments.niche||[]).slice(0,6).map(r=>`<div><div class="grow">${esc(r.q)}<div class="mute">${esc(r.video_title)}${r.channel?`, ${esc(r.channel)}`:""}${r.likes?`, ${r.likes} likes`:""}</div></div></div>`).join("")}</div>
       ${(A.comments.ideas||[]).length?`<div class="pad" style="border-top:1px solid var(--line)"><b>Topic ideas from these questions</b><p class="mute" style="margin:4px 0 8px">A free model suggested them; check each one before adding it.</p>${A.comments.ideas.map(t=>`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0"><span class="grow">${esc(t)}</span><button class="btn quiet sm" data-t="${esc(t)}" onclick="apIdea(this)">Add to queue</button></div>`).join("")}</div>`:""}
       ${(A.comments.errors||[]).length?`<div class="pad mute" style="border-top:1px solid var(--line)">Could not read: ${esc(A.comments.errors.slice(0,3).join("; "))}</div>`:""}`
-      :A.comments&&A.comments.setup?`<div class="pad stack"><b>One free setup step first</b><p class="mute">${esc(A.comments.setup)}</p><div><button class="btn quiet sm" onclick="go('settings');setTimeout(()=>document.getElementById('ytkey')?.scrollIntoView({block:'center'}),300)">Open Settings</button></div></div>`
+      :A.comments&&A.comments.setup?`<div class="pad stack"><b>One free setup step first</b><p class="mute">${esc(A.comments.setup)}</p><div><button class="btn quiet sm" onclick="openSetting('ytkey')">Open Settings</button></div></div>`
       :empty("users-three",A.comments?"No questions found yet":"No comment check yet","Press Check now: it reads the newest comments under your videos and the reference channels' top videos.")}
       <div class="pad" style="border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn quiet" ${busy?"disabled":""} onclick="job('comments',['--force'])">${ico("users-three")}Check now</button>${A.comments?`<span class="mute">Last read ${esc(mine(A.comments.updated))}</span>`:""}<span class="mute">About ${A.comments&&A.comments.quota_units?A.comments.quota_units:9} of your 10,000 daily YouTube API units.</span></div></div></div>
 
@@ -1406,6 +1428,20 @@ async function settings(m){
       <div><span class="grow">Free disk space</span><span class="mono mute">${h.disk_free_gb} GB</span></div>
     </div>
     <p class="help">Rules kept on purpose: every video passes the reviewer and, unless you approve it yourself, Autopilot's checks (you can hold any video), uploads are labelled as AI-narrated, uploads default to private, at most 2 uploads a day, and every published video is checked on YouTube afterwards. Change voice or model with the YT_VOICE and YT_MODEL environment variables, and the niche in niche.json.</p></div>`;
+  foldCards(m);
+}
+/* every card but the $0 one is a closed row: open what you came for. What you opened stays open after a save. */
+const openFolds=new Set();
+let wantCard=null;
+function openSetting(id){openFolds.add(id);wantCard=id;go('settings')}  // straight to one closed card
+function foldCards(m){
+  for(const p of [...m.querySelectorAll(":scope>.panel.stack")]){
+    const h=p.querySelector("h2");if(!h||p.id==="freecard")continue;
+    const d=document.createElement("details"),s=document.createElement("summary"),name=h.textContent;
+    d.className="panel fold";d.id=p.id;p.removeAttribute("id");p.className="stack";p.removeAttribute("style");s.textContent=name;h.remove();d.append(s,p);d.open=openFolds.has(name)||openFolds.has(d.id);
+    d.addEventListener("toggle",()=>d.open?openFolds.add(name):(openFolds.delete(name),openFolds.delete(d.id)));m.append(d);
+  }
+  if(wantCard){document.getElementById(wantCard)?.scrollIntoView({block:"center"});wantCard=null}
 }
 async function llmSave(){
   const g=id=>document.getElementById(id),body={free:g("or_free").checked,ai_art:g("or_art").checked,local_fallback:g("or_local").checked,free_daily_limit:parseInt(g("or_flim").value,10),enabled:g("or_on").checked,daily_budget_usd:parseFloat(g("or_cap").value),max_output_tokens:parseInt(g("or_max").value,10),models:{script:g("or_script").value.trim(),review:g("or_review").value.trim(),cheap:g("or_cheap").value.trim()}};
@@ -1502,7 +1538,7 @@ async function kaggleAct(act,btn){/* Kaggle token: a read-only test, or removal 
   btn.disabled=false;if(act==="remove"){kgArmed=0;refresh(true)}}
 async function testSources(){const b=document.getElementById("srcbtn"),o=document.getElementById("srcout");b.disabled=true;o.textContent="Searching every library (this can take up to a minute)...";try{const r=await api("/api/sources/test",{query:document.getElementById("srcq").value});const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));o.innerHTML=r.rows.map(x=>`<div>${x.state==="ok"?"&#10003;":x.state==="needs key"?"&#9675;":"&#10007;"} <b>${esc(x.label)}</b> (${esc(x.kind)}): ${esc(x.state)}. ${esc(x.detail)}${x.first?` <a target="_blank" rel="noopener" href="${esc(x.first)}">first result</a>`:""}</div>`).join("")}catch(e){o.textContent="The test could not run: "+(e.message||e)}b.disabled=false}
 
-window.addEventListener("hashchange",()=>{const t=location.hash.slice(1).split("/")[0],sl=t==="videos"?hashSlug():openSlug;if(t&&(t!==tab||sl!==openSlug)&&[...NAV,...TOOLS,SET].some(n=>n[0]===t)){tab=t;openSlug=sl;render(true)}});
+window.addEventListener("hashchange",()=>{const t=location.hash.slice(1).split("/")[0],sl=t==="videos"?hashSlug():openSlug;if(t&&(t!==tab||sl!==openSlug)&&Object.values(TABS).flat().some(n=>n[0]===t)){tab=t;openSlug=sl;render(true)}});
 refresh(true);setInterval(()=>refresh(),4000);startLive();
 </script>
 </body>
