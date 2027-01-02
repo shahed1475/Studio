@@ -19,7 +19,7 @@ It needs Blender in `~/tools/blender` (it is there on the home PC) or `pip insta
 A UGC video says "AI-made character and voice" on screen and never claims to be a customer. That wording is a fake review in US and UK law.
 
 ## A classic film explained (filmexplain.py)
-Only a film that is free to use: a public-domain mark at the Internet Archive, 96 years old or more, and a director who died at least 71 years ago. The film's sound is never used. The words are our own commentary, checked against Wikipedia and a second source. The pictures are the film's own best moments near the place each line talks about.
+Only a film that is free to use: a public-domain mark at the Internet Archive, 96 years old or more, and a director who died at least 71 years ago. The film's sound is never used. The words are our own commentary, written from Wikipedia and a second source. The pictures are the film's own best moments near the place each line talks about.
 
 ## Who it is for
 `config/audience.json` names the viewers (US, UK, Europe), the countries that are searched and the posting times.
