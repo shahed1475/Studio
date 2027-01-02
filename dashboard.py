@@ -16,7 +16,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import config
 import records
@@ -948,6 +948,24 @@ class H(BaseHTTPRequestHandler):
             if tenantmode.is_tenant():
                 return self.send_json({"error": "only in the owner's studio"}, 404)
             self.send_json(__import__("toolbox" if u.path == "/api/tools" else "posting").view())
+        elif u.path in ("/api/library", "/api/films") or u.path.startswith("/library/file/"):  # the Downloads page (libraryview.py): read only, the owner's studio only
+            import libraryview
+            import tenantmode
+
+            if tenantmode.is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            if u.path == "/api/library":
+                return self.send_json(libraryview.view())
+            if u.path == "/api/films":
+                try:
+                    return self.send_json(libraryview.films(parse_qs(u.query).get("q", [""])[0]))
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                except Exception:  # the Internet Archive did not answer
+                    return self.send_json({"error": "The Internet Archive did not answer. Try again in a minute."}, 502)
+            parts = [unquote(x) for x in u.path[len("/library/file/"):].split("/")]
+            f = libraryview.file_path(*parts) if len(parts) == 2 else None
+            self.send_ranged(f, libraryview.KINDS[f.suffix.lower()]) if f else self.send_error(404)
         elif u.path == "/now":
             self.send_page_file("now.html")
         elif u.path == "/api/now":

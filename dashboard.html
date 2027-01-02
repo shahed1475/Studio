@@ -344,7 +344,7 @@ button.wd{cursor:pointer}button.wd:hover{transform:translateY(-2px);border-color
 <script>
 /* Five places. Everything else is a tab inside one of them, so each page keeps its old address (#live, #footage, ...). */
 const NAV=[["home","Home","squares-four"],["create","Make","magic-wand"],["videos","Videos","film-strip"],["autopilot","Schedule","robot"]]; const SET=["settings","Settings","gear-six"];
-const TABS={home:[["home","Overview"],["live","Live"],["activity","Activity"]],create:[["create","New video"],["tools","Free tools"],["footage","Footage"],["desk","Tasks"]],videos:[["videos","All videos"],["growth","Growth"]],autopilot:[["autopilot","Autopilot"],["posting","Posting"],["social","Buffer"]],settings:[["settings","Keys and money"],["channels","Channels"],["youtube","YouTube"],["health","Health"],["reports","Reports"],["downloads","Downloads"]]};
+const TABS={home:[["home","Overview"],["live","Live"],["activity","Activity"]],create:[["create","New video"],["tools","Free tools"],["footage","Footage"],["downloads","Downloads"],["desk","Tasks"]],videos:[["videos","All videos"],["growth","Growth"]],autopilot:[["autopilot","Autopilot"],["posting","Posting"],["social","Buffer"]],settings:[["settings","Keys and money"],["channels","Channels"],["youtube","YouTube"],["health","Health"],["reports","Reports"]]};
 const placeOf=t=>Object.keys(TABS).find(k=>TABS[k].some(x=>x[0]===t))||"home";
 let weekDone=false;
 let apSub=(()=>{try{return sessionStorage.getItem('apSub')||'overview'}catch(e){return 'overview'}})();
@@ -725,13 +725,47 @@ function socialChannel(el){const row=el.closest("div"),box=row.querySelector('in
 
 /* ---------- Downloads (the owner's own videos; the tool itself is mydownloads/ and runs on the owner's computer) ---------- */
 const DOWNLOADER="http://127.0.0.1:8923/";
+let DL={rows:null,films:null};
 function downloads(m){
-  m.innerHTML=`<div class="head"><h1>Downloads</h1><p class="sub">Save your own videos to a folder on your computer. Say or type what you need, for example “my last 5 videos”.</p></div>
-  <div class="sec"><div class="panel pad stack">${ico("download-simple","lg")}<h2>Download my videos</h2>
-  <p>The downloader runs on your own computer, not on this server, so the videos are saved in a folder on your Desktop. It only downloads videos from channels you list there as your own.</p>
-  <div><a class="btn" href="${DOWNLOADER}" target="_blank" rel="noopener" style="text-decoration:none">Open the downloader</a></div>
-  <p class="help">If the page does not open, the downloader is not running. Start it on your computer with <span class="mono">systemctl --user start studio-mydownloads</span>. This button cannot work from a phone, because the downloader lives on your computer.</p></div></div>`;
+  if(document.getElementById("dl_root")){dlBusy();dlLoad();return}  // a state refresh keeps what is typed and what is playing
+  DL={rows:null,films:null};
+  m.innerHTML=`<div id="dl_root"><div class="head"><h1>Downloads</h1><p class="sub">Clips, pictures and films you are allowed to use, and your own videos.</p></div>
+  <div class="sec"><h2>Get clips and pictures</h2><div class="panel pad stack" style="gap:12px">
+    <label for="dl_t">What do you need?</label><input id="dl_t" maxlength="200" placeholder="8 clips of northern lights" onkeydown="if(event.key==='Enter')dlGet()">
+    <div><button class="btn" data-job onclick="dlGet()">${ico("download-simple")}Download</button></div>
+    <p class="help">Say how many, and clips or photos. They come from Wikimedia Commons, NASA, Pixabay, Openverse and museums. Each file's licence is checked first.</p></div></div>
+  <div class="sec"><h2>Find a film to explain</h2><div class="panel pad stack" style="gap:12px">
+    <label for="dl_f">Film, star or subject</label><input id="dl_f" maxlength="100" placeholder="Buster Keaton" onkeydown="if(event.key==='Enter')dlFilms()">
+    <div><button class="btn" id="dl_fb" onclick="dlFilms()">Find films</button></div>
+    <p class="help">Old films on the Internet Archive that are free to use. New films are not here: their owners can take the income or close the channel. To cover a new film, explain it in your own words over your own pictures.</p>
+    <div id="dl_films"></div></div></div>
+  <div class="sec"><h2>Saved files</h2><div id="dl_rows"><div class="skel" style="height:90px"></div></div></div>
+  <div class="sec"><h2>Download my videos</h2><div class="panel pad stack">
+  <p>Save your own videos to a folder on your Desktop. The downloader runs on your own computer and only takes videos from channels you list there as your own.</p>
+  <div><a class="btn quiet" href="${DOWNLOADER}" target="_blank" rel="noopener" style="text-decoration:none">Open the downloader</a></div>
+  <p class="help">If the page does not open, start it on your computer with <span class="mono">systemctl --user start studio-mydownloads</span>. It does not work from a phone.</p></div></div></div>`;
+  dlBusy();dlLoad();
 }
+function dlBusy(){const b=!!running();document.querySelectorAll("#dl_root [data-job]").forEach(x=>x.disabled=b)}
+function dlGet(){const e=document.getElementById("dl_t"),v=e.value.trim();if(running())return toast("Another job is still running");if(!v){toast("Say what you need first");e.focus();return}job("fetch",[v])}
+async function dlFilms(){
+  const e=document.getElementById("dl_f"),b=document.getElementById("dl_fb"),box=document.getElementById("dl_films"),v=e.value.trim();
+  if(!v){toast("Type a film first");e.focus();return}
+  b.disabled=true;box.innerHTML=`<div class="skel" style="height:60px"></div>`;
+  try{DL.films=await api("/api/films?q="+encodeURIComponent(v))}catch(x){box.innerHTML=`<p class="err">${esc(x.message||x)}</p>`;return}finally{b.disabled=false}
+  const f=DL.films.films;
+  box.innerHTML=f.length?`<div class="rows">${f.map((r,i)=>`<div style="flex-wrap:wrap"><div class="grow" style="min-width:200px"><a class="ttl" href="https://archive.org/details/${esc(r.identifier)}" target="_blank" rel="noopener">${esc(r.title)}</a>${r.year?` <span class="mute">${esc(r.year)}</span>`:""} ${r.free?badge("Free to use","ok"):""}${r.free?"":`<div class="mute">Not used: ${esc(r.why)}</div>`}</div>${r.free?`<button class="btn sm" data-job onclick="dlExplain(${i},'short')">Explain in a Short</button><button class="btn quiet sm" data-job onclick="dlExplain(${i},'long')">4 minutes</button>`:""}</div>`).join("")}</div>`:`<p class="mute">No film found. Try fewer words.</p>`;
+  dlBusy();
+}
+function dlExplain(i,kind){if(running())return toast("Another job is still running");job("film",["explain",DL.films.films[i].identifier,...(kind==="long"?["--long"]:[])])}
+async function dlLoad(){
+  let d;try{d=await api("/api/library")}catch(x){return}
+  const box=document.getElementById("dl_rows"),now=JSON.stringify(d.rows);if(!box||DL.rows===now)return;DL.rows=now;DL.list=d.rows;
+  box.innerHTML=d.rows.length?d.rows.map((r,n)=>`<div class="panel pad" style="margin-bottom:12px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div class="grow"><b>${esc(r.task)}</b><div class="mute">${r.items.length} saved${r.skipped?`, ${r.skipped} could not be downloaded`:""}</div></div>${r.credits?`<button class="btn quiet sm" onclick="dlCredits(${n})">Copy credits</button>`:""}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px">${r.items.map(i=>{const u=`/library/file/${encodeURIComponent(r.id)}/${encodeURIComponent(i.file)}`;
+      return `<figure style="margin:0;min-width:0">${!i.here?"":i.kind==="video"?`<video src="${u}" controls preload="metadata" style="width:100%;aspect-ratio:16/10;background:#000;border-radius:8px"></video>`:`<img src="${u}" alt="${esc(i.title)}" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px">`}<figcaption class="mute" style="overflow-wrap:anywhere;font-size:13px">${i.page?`<a href="${esc(i.page)}" target="_blank" rel="noopener">${esc(i.title)}</a>`:esc(i.title)}<br>${esc(i.licence)}${i.here?` · <a href="${u}" download="${esc(i.file)}">Save</a>`:""}</figcaption></figure>`}).join("")}</div></div>`).join(""):`<div class="panel">${empty("download-simple","Nothing saved yet","Type what you need above. The files also land in the studio's library folder.")}</div>`;
+}
+async function dlCredits(n){try{await navigator.clipboard.writeText(DL.list[n].credits);toast("Credits copied")}catch(e){toast("Your browser did not allow copying")}}
 
 /* ---------- Reports (reportsview.py: what the Claude Code sessions checked, built and fixed; read only, the owner's studio only) ---------- */
 let RP={list:null,open:null};

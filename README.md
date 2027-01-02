@@ -16,12 +16,12 @@ One file per channel in `config/channels/`: what it makes, the licences it may u
 | `documentary` | Autopilot, or `run.py doc TOPIC` / `run.py make TOPIC` |
 | `viral_shorts` | `run.py make TOPIC --channel viral_shorts` (real licensed footage) |
 | `movie` | `run.py film search WORDS`, `film make ID`, `film explain ID [--long]` (a Short or a four-minute video about the film, with our own commentary), `film export NAME` (public-domain films only, with proof) |
-| `movie_explainer` | profile ready; its maker comes next |
+| `movie_explainer` | films that are free to use: Make > Downloads > Find a film, or `run.py film explain ID` (`docs/FILMS.md`) |
 
 Platform limits live in `config/platforms.json`; edit them when a platform changes its rules.
 
 ## Download agent
-`python run.py fetch "8 clips of northern lights"` (or "12 photos of Roman coins", or "the film The General") reads the task by fixed rules, searches the free libraries through their own search systems, downloads only files whose licence passes `licences.py`, and saves them in `library/<date>-<subject>/` with `manifest.json` (address, licence, credit, hash) and `credits.txt`. It refuses other creators' and streaming services' videos and any address it is given to copy from.
+In the dashboard: **Make > Downloads**. By hand: `python run.py fetch "8 clips of northern lights"` (or "12 photos of Roman coins", or "the film The General") reads the task by fixed rules, searches the free libraries through their own search systems, downloads only files whose licence passes `licences.py`, and saves them in `library/<date>-<subject>/` with `manifest.json` (address, licence, credit, hash) and `credits.txt`. It refuses other creators' and streaming services' videos and any address it is given to copy from.
 
 ## Free up space
 `python run.py space` shows what each studio folder takes. `python run.py space --clean` removes, older than 14 days (`--days N` to change): videos the fixer set aside in `output_old/`, the `cache/` the studio can rebuild, and hand-off packages your scheduler already has. `output/` and your downloads are never touched.
