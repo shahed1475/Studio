@@ -650,6 +650,7 @@ EXTRA_TIMEOUT = 120
 # OpenAI-compatible endpoint, read at ai.google.dev/gemini-api/docs/openai on 22 Nov 2026 (Bearer key, /chat/completions). Free-tier limits are per Google
 # project, not per key, so a key from the project FreeLLMAPI already uses adds no capacity. Only public text (script, source article) is ever sent.
 GEMINI_PREFIX = "gemini:"
+DIRECT_PREFIX = "direct:"  # free providers asked directly with a key from the environment (freeproviders.py, 30 Dec 2026); none without a key
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models"  # read-only model list: the Settings key test (geminikey.py) asks only this
 
@@ -724,7 +725,7 @@ _QUALIFIER = re.compile(r"-(?:it|instruct|preview|exp|experimental|latest|fp8|fp
 def _bare(mid) -> str:
     """The id without the studio's provider prefixes (extra:, gemini:), the OpenRouter alias mark (~), the vendor path and the :free style tag, lower case."""
     m = str(mid or "").strip().lower()
-    for p in (EXTRA_PREFIX, GEMINI_PREFIX):
+    for p in (EXTRA_PREFIX, GEMINI_PREFIX, DIRECT_PREFIX):
         if m.startswith(p):
             m = m[len(p):]
     return m.lstrip("~").rsplit("/", 1)[-1].split(":", 1)[0]
@@ -759,7 +760,7 @@ def model_family(mid) -> frozenset:
     """The makers whose model line this id belongs to (see FAMILY_OF): {"google"} for any Gemini or Gemma, {"deepseek", "qwen"} for a DeepSeek distil of Qwen.
     A line the table does not know is its own family (its first word), so two unknown models of different names count as different families."""
     raw = str(mid or "").strip().lower()
-    for p in (EXTRA_PREFIX, GEMINI_PREFIX):
+    for p in (EXTRA_PREFIX, GEMINI_PREFIX, DIRECT_PREFIX):
         if raw.startswith(p):
             raw = raw[len(p):]
     out = set()
@@ -939,7 +940,9 @@ def scrub(text) -> str:
         s = json.loads(SETTINGS_FILE.read_text()) if SETTINGS_FILE.exists() else {}
     except (OSError, ValueError):
         s = {}
-    for secret in (s.get("extra_llm_key"), s.get("openrouter_key"), gemini_key(), s.get("anthropic_key"), __import__("os").getenv("ANTHROPIC_API_KEY")):
+    import freeproviders
+
+    for secret in (s.get("extra_llm_key"), s.get("openrouter_key"), gemini_key(), s.get("anthropic_key"), __import__("os").getenv("ANTHROPIC_API_KEY"), *freeproviders.secrets()):
         if secret:
             t = t.replace(secret, "***")
     return t
@@ -1082,6 +1085,13 @@ def _post(payload: dict, key: str) -> dict:
         return _post_extra(payload)
     if payload["model"].startswith(GEMINI_PREFIX):
         return _post_gemini(payload, timeout)
+    if payload["model"].startswith(DIRECT_PREFIX):
+        import freeproviders
+
+        url, headers, body, limit = freeproviders.request(payload, timeout)
+        r = _bounded_post(url + "/chat/completions", json=body, timeout=limit, allow_redirects=False, headers=headers)
+        r.raise_for_status()
+        return r.json()
     if is_claude(payload["model"]):
         return _post_anthropic(payload, key)
     r = _bounded_post("https://openrouter.ai/api/v1/chat/completions", json=payload, timeout=timeout,
@@ -1212,7 +1222,7 @@ def _ask_free(mid: str, prompt: str, role: str, cfg: dict, key: str, now: dt.dat
     tokens; `think` the thinking budget of an OpenRouter model. A request ended by a short deadline is not held against the model (reason "deadline")."""
     _served.pop(mid, None)  # what answered THIS request only: a router's earlier "served as" must not name a later reply that names no model (24 Nov 2026 review)
     is_extra = mid.startswith(EXTRA_PREFIX)
-    via_or = not (is_extra or mid.startswith(GEMINI_PREFIX))  # the owner's provider and Google directly need none of OpenRouter's allowance
+    via_or = not (is_extra or mid.startswith((GEMINI_PREFIX, DIRECT_PREFIX)))  # the owner's provider and Google directly need none of OpenRouter's allowance
     if via_or and freemodels.remaining(now, key, cfg["free_daily_limit"]) <= 0:
         _note(now, f"{role}: today's free request allowance is used up")
         if why is not None:
@@ -1382,6 +1392,9 @@ def _free_chat(prompt: str, role: str, cfg: dict, key: str, now: dt.datetime, av
         # Google directly, for judging only, when the owner saved a Gemini key (22 Nov 2026: the script fact-check never reached the judge cascade's Gemini
         # models, so a saved key changed nothing while every OpenRouter and FreeLLMAPI judge was failing). Same rules: never a writer, two must answer.
         gem = [m for m in gemini_models() if role == "review" and model_identity(m) not in skip_ids and freemodels.available(m, now)] if gemini_key() else []
+        import freeproviders  # free providers with a key in .env (Groq first): separate free tiers, asked before OpenRouter's shared allowance
+
+        direct = [m for m in freeproviders.models(role) if model_identity(m) not in skip_ids and freemodels.available(m, now)]
         routed = [] if openrouter_refused(now, key) else [m for m in freemodels.choose(role, now, avoid=skip, n=4) if model_identity(m) not in skip_ids]
         sharing = set(picture_sharing_models())  # judges on the picture account (GLM, Qwen on Cloudflare) are asked last, never once it is spent
         if sharing:
@@ -1389,7 +1402,7 @@ def _free_chat(prompt: str, role: str, cfg: dict, key: str, now: dt.datetime, av
 
             spent = freeart.account_exhausted(now)
             extras = [m for m in extras if m not in sharing] + ([] if spent else [m for m in extras if m in sharing])
-        models = gem + [m for m in extras if m not in sharing] + routed + [m for m in extras if m in sharing]
+        models = gem + [m for m in extras if m not in sharing] + direct + routed + [m for m in extras if m in sharing]
         if avoid_families:
             models = [m for m in models if not is_router(m) and not (model_family(m) & avoid_families)]
         if role == "script" and _WRITERS:  # a model that already wrote this script writes the next part first: a film written by six rotating free models left no
@@ -1421,7 +1434,7 @@ def _free_chat(prompt: str, role: str, cfg: dict, key: str, now: dt.datetime, av
             rest = models[2:]
         or_failed = False
         for mid in rest:
-            if or_failed and not mid.startswith((EXTRA_PREFIX, GEMINI_PREFIX)):
+            if or_failed and not mid.startswith((EXTRA_PREFIX, GEMINI_PREFIX, DIRECT_PREFIX)):
                 continue  # after an OpenRouter failure no more OpenRouter models this round, but the owner's own models after them are still asked
             try:
                 got = _ask_free(mid, prompt, role, cfg, key, now)
@@ -1435,7 +1448,7 @@ def _free_chat(prompt: str, role: str, cfg: dict, key: str, now: dt.datetime, av
                     continue
                 _answered(role, mid)
                 return got
-            if mid.startswith((EXTRA_PREFIX, GEMINI_PREFIX)):  # Google directly is a separate free tier too (22 Nov 2026: gemini-2.5-flash answered 404)
+            if mid.startswith((EXTRA_PREFIX, GEMINI_PREFIX, DIRECT_PREFIX)):  # Google directly is a separate free tier too (22 Nov 2026: gemini-2.5-flash answered 404)
                 continue  # one of the owner's models failed (app not running, its free tier used up, a bad reply): the next model is asked now. Its models are
                 # separate free tiers; ending the round here let three failing own models use all three rounds and no OpenRouter model was asked (21 Nov 2026)
             or_failed = True  # an OpenRouter failure (network, or a reply that is not JSON) ends OpenRouter's part of this round: wait, then ask again
@@ -1537,12 +1550,16 @@ def _free_review(prompt: str, cfg: dict, key: str, now: dt.datetime, avoid=None)
 def provider_of(mid) -> str:
     """Which service answered under this id: the owner's own provider (extra:), Google AI Studio (gemini:) or OpenRouter (any other id)."""
     m = str(mid or "")
+    if m.startswith(DIRECT_PREFIX):
+        return m[len(DIRECT_PREFIX):].split("/", 1)[0]
     return "owner-provider" if m.startswith(EXTRA_PREFIX) else "google-ai-studio" if m.startswith(GEMINI_PREFIX) else "openrouter"
 
 
 def _waitable(role: str, avoid_families=frozenset()) -> list[str]:
     """The models worth waiting for when every candidate is busy: none of an excluded family (a second judge never waits for the first judge's family)."""
-    ids = extra_models(role) + (judge_extra_models() if role == "review" else []) + freemodels.roster_ids()
+    import freeproviders
+
+    ids = extra_models(role) + (judge_extra_models() if role == "review" else []) + freeproviders.models(role) + freemodels.roster_ids()
     return [m for m in ids if not (avoid_families and (is_router(m) or model_family(m) & avoid_families))]
 
 
