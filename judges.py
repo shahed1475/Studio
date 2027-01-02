@@ -29,7 +29,7 @@ DEFAULTS = {
     "slot_a": {"models": ["gemini:gemini-2.5-flash", "gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite", "extra:gemini-2.5-flash",
                           "extra:gemini-3.8-flash", "extra:gemini-3.5-flash-lite", "extra:qwen-3.8-27b", "extra:glm-4.7-flash"],
                "timeout_s": 120, "openrouter_last_resort": True},
-    "slot_b": {"openrouter": {"prefer": ["deepseek/deepseek-chat-v3-0324:free", "deepseek/deepseek-r1-0528:free"], "from_roster": True, "attempts": 1,
+    "slot_b": {"openrouter": {"prefer": ["z-ai/glm-5.3:free", "deepseek/deepseek-chat-v3-0324:free", "deepseek/deepseek-r1-0528:free"], "from_roster": True, "attempts": 1,
                               "timeout_s": 25, "cooldown_minutes": 60, "think_tokens": 1024},
                "models": ["extra:qwen-3.8-27b", "extra:glm-4.7-flash"], "timeout_s": 120},
     "owner_judges": True,

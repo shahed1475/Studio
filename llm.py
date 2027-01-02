@@ -693,6 +693,25 @@ def extra_url_ok(url: str, local: bool) -> tuple[bool, str]:
     return True, ""
 
 
+PRESETS_FILE = config.ROOT / "config" / "llm_presets.json"
+
+
+def extra_presets() -> list[dict]:
+    """Quick-fill choices for the Settings card (config/llm_presets.json). A preset only fills the form; nothing is saved or sent until the owner saves."""
+    try:
+        raw = json.loads(PRESETS_FILE.read_text()).get("presets", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for p in raw if isinstance(raw, list) else []:
+        if not isinstance(p, dict) or not str(p.get("url", "")).startswith(("https://", "http://127.0.0.1", "http://localhost")):
+            continue
+        names = {r: ", ".join(_extra_models_of(p.get(r))) for r in ("script", "review")}
+        out.append({"id": str(p.get("id", ""))[:30], "name": str(p.get("name", ""))[:80], "url": str(p["url"])[:200], "local": bool(p.get("local")),
+                    "note": str(p.get("note", ""))[:240], **names})
+    return out
+
+
 def _extra_models_of(raw) -> list[str]:
     names = [n.strip() for n in str(raw or "").split(",")]
     return [n for n in names if _MODEL_NAME.match(n)][:6]
