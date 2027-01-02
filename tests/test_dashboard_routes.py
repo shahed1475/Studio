@@ -21,7 +21,7 @@ PUBLIC = {"/healthz", "/login"}
 TENANT_ONLY = {"/api/niche"}  # answers 404 "only in a user studio" in the owner's studio, by design (STUDIO_MODE=tenant switches it on)
 SKIPPED = {"/oauth/callback", "/claim"}  # need a Google state / a tenant claim token: covered by their own tests
 PREFIX_SAMPLES = {  # one concrete address for each prefix route; none of these files exist
-    "/branding/": "/branding/avatar.png", "/captions/": "/captions/none.srt", "/cover/": "/cover/none.jpg", "/footage/file/": "/footage/file/a/b/clip", "/static/": "/static/none.css",
+    "/branding/": "/branding/avatar.png", "/captions/": "/captions/none.srt", "/cover/": "/cover/none.jpg", "/footage/file/": "/footage/file/a/b/clip", "/library/file/": "/library/file/none/none.mp4", "/static/": "/static/none.css",
     "/thumb/": "/thumb/none.jpg", "/thumbopt/": "/thumbopt/none.jpg", "/video/": "/video/none.mp4"}
 
 
