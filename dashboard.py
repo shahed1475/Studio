@@ -34,7 +34,7 @@ JOBS: dict[str, dict] = {}
 JOB_LOCK = threading.Lock()
 YT_STATE = {"connecting": False, "error": ""}
 AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot"}  # jobs that spend the user's AI key
-ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "upload"}
+ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch"}
 
 
 # ---------- settings ----------
@@ -79,7 +79,7 @@ def videos() -> list[dict]:
             "made": time.strftime("%Y-%m-%d %H:%M", time.localtime(v.stat().st_mtime)) if v.exists() else "",
             "mtime": v.stat().st_mtime if v.exists() else 0,
             "made_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(v.stat().st_mtime)) if v.exists() else "",
-            "uploaded_at": d.get("uploaded_at"),
+            "uploaded_at": d.get("uploaded_at"), "exported_at": d.get("exported_at"), "exported_to": d.get("exported_to"),
         })
         made = out[-1]["made_at"]  # the day a video belongs to: when it went up, when it goes public, or when it was made
         out[-1]["when"] = ({"kind": "uploaded", "at": d.get("uploaded_at") or made} if d.get("video_id")

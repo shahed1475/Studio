@@ -1,0 +1,13 @@
+{
+  "note": "What each platform takes, used by platforms.py to say per package where it fits and to cut each caption to size. Limits change: check them in each platform's help pages and edit this file, no code change needed. Seconds of 0 mean that shape is not posted there.",
+  "checked": "2026-12-29 (from the platforms' public help pages as known then; re-check before relying on an edge case)",
+  "platforms": {
+    "youtube":   {"label": "YouTube",   "vertical_max_s": 180, "horizontal_max_s": 43200, "title_max": 100, "caption_max": 5000, "hashtags_max": 3, "short_name": "Shorts"},
+    "facebook":  {"label": "Facebook",  "vertical_max_s": 90,  "horizontal_max_s": 14400, "title_max": 255, "caption_max": 5000, "hashtags_max": 5, "short_name": "Reels"},
+    "instagram": {"label": "Instagram", "vertical_max_s": 180, "horizontal_max_s": 0,     "title_max": 0,   "caption_max": 2200, "hashtags_max": 5, "short_name": "Reels"},
+    "tiktok":    {"label": "TikTok",    "vertical_max_s": 600, "horizontal_max_s": 600,   "title_max": 0,   "caption_max": 2200, "hashtags_max": 5, "short_name": "TikTok"},
+    "x":         {"label": "X",         "vertical_max_s": 140, "horizontal_max_s": 140,   "title_max": 0,   "caption_max": 280,  "hashtags_max": 2, "short_name": "video"},
+    "threads":   {"label": "Threads",   "vertical_max_s": 300, "horizontal_max_s": 300,   "title_max": 0,   "caption_max": 500,  "hashtags_max": 1, "short_name": "video"},
+    "pinterest": {"label": "Pinterest", "vertical_max_s": 300, "horizontal_max_s": 300,   "title_max": 100, "caption_max": 500,  "hashtags_max": 0, "short_name": "Idea Pin"}
+  }
+}

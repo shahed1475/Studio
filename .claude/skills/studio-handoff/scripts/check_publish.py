@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Is this video safe to hand to the uploader: python .../check_publish.py <slug>"""
+"""Is this video safe to hand off to the publishing platform: python .../check_publish.py <slug>"""
 import sys
 from pathlib import Path
 

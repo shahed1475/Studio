@@ -43,10 +43,10 @@ def test_the_realistic_thumbnail_uses_the_realistic_prompt_and_credit(art):  # n
     assert got and got[1] == aiart.CREDIT_PHOTO and aiart.THUMB_PHOTO in art[0][1]
 
 
-def test_the_disclosure_is_still_set_on_every_upload():
+def test_the_disclosure_is_still_set_on_every_hand_off():
     import inspect
-    import upload
-    assert "containsSyntheticMedia" in inspect.getsource(upload) and "disclose" in compliance.RULES[[r["id"] for r in compliance.RULES].index("ai_disclosure")]["rule"].lower()
+    import handoff
+    assert '"made_with_ai": True' in inspect.getsource(handoff) and "disclose" in compliance.RULES[[r["id"] for r in compliance.RULES].index("ai_disclosure")]["rule"].lower()
 
 
 def test_doc_photo_flag_makes_a_held_realistic_video_and_the_default_does_not(tmp_path, monkeypatch):

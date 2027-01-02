@@ -9,7 +9,8 @@ def _row(p: dict) -> dict:
         return {"id": str(p.get("id", "?"))[:60], "error": str(p["error"])[:300]}
     lim = p["limits"]
     return {"id": p["id"], "audience": p["audience"][:200], "language": p["language"], "made_for_kids": p["made_for_kids"], "human_approval": p["human_approval"],
-            "daily_budget_usd": lim["daily_budget_usd"], "videos_per_week": lim["videos_per_week"], "sources": p["sources"], "visuals": p["visuals"], "voice": p["voice"]}
+            "daily_budget_usd": lim["daily_budget_usd"], "videos_per_week": lim["videos_per_week"], "sources": p["sources"], "visuals": p["visuals"], "voice": p["voice"],
+            "name": p.get("name", p["id"]), "kind": p.get("kind", ""), "formats": p.get("formats", []), "platforms": [x["platform"] for x in channelconfig.platforms(p)]}
 
 
 def build() -> dict:

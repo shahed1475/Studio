@@ -1,0 +1,78 @@
+{
+  "id": "movie",
+  "name": "Classic movies (public domain)",
+  "kind": "movie",
+  "formats": [
+    "film",
+    "short"
+  ],
+  "audience": "viewers of classic films, serials and cartoons that are in the public domain",
+  "made_for_kids": false,
+  "language": "en",
+  "sources": [
+    "internet_archive",
+    "wikipedia"
+  ],
+  "visuals": [
+    "public_domain_film",
+    "remotion_cards"
+  ],
+  "voice": "edge_tts_default",
+  "human_approval": true,
+  "licences": [
+    "public_domain",
+    "owner"
+  ],
+  "limits": {
+    "videos_per_week": 3,
+    "daily_budget_usd": 0.0
+  },
+  "rules": [
+    "public_domain_proof_saved",
+    "no_modern_films",
+    "restored_and_captioned",
+    "credits_in_description"
+  ],
+  "prompt_template": "prompts/movie_intro.md",
+  "brand": {
+    "name": "",
+    "colors": [
+      "#1A1A1A",
+      "#C9A227"
+    ]
+  },
+  "platforms": {
+    "youtube": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#ClassicMovies",
+        "#PublicDomain",
+        "#FullMovie"
+      ]
+    },
+    "facebook": {
+      "enabled": true,
+      "account": "",
+      "hashtags": [
+        "#ClassicMovies"
+      ]
+    },
+    "instagram": {
+      "enabled": false,
+      "account": "",
+      "hashtags": [
+        "#classicmovies"
+      ]
+    },
+    "tiktok": {
+      "enabled": false,
+      "account": "",
+      "hashtags": [
+        "#classicmovies"
+      ]
+    }
+  },
+  "env": {},
+  "reference_channels": []
+}

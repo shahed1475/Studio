@@ -43,8 +43,31 @@ def _key(ref: str) -> str:
     return p.get("handle") or p["id"]
 
 
-def load_refs() -> list[str]:
+def _shared() -> list[str]:
+    """The shared list file only: what add_ref and remove_ref write (a profile's own channels are edited in its profile file)."""
     return json.loads(REF_FILE.read_text()) if REF_FILE.exists() else []
+
+
+def load_refs() -> list[str]:
+    """The channels to study: the shared list, then each channel profile's own `reference_channels` (30 Dec 2026: one list per channel). One entry per channel."""
+    refs = _shared()
+    try:
+        import channelconfig
+
+        for p in channelconfig.load_all():
+            refs += [r for r in p.get("reference_channels", []) if isinstance(r, str)]
+    except Exception:  # a broken profile never stops the study of the shared list
+        pass
+    out, seen = [], set()
+    for r in refs:
+        try:
+            k = _key(r)
+        except ValueError:
+            continue
+        if k not in seen:
+            seen.add(k)
+            out.append(r)
+    return out
 
 
 def _meta_file() -> Path:
@@ -67,9 +90,9 @@ def set_meta(key: str, **fields) -> None:
 
 def add_ref(ref: str, source: str = "user", info: dict | None = None) -> None:
     key = _key(ref)
-    refs = load_refs()
-    if key.lower() in (r.lower() for r in refs):
+    if key.lower() in (_key(r).lower() for r in load_refs()):
         return
+    refs = _shared()
     if len(refs) >= MAX_REFS:
         raise ValueError(f"at most {MAX_REFS} reference channels: remove one first")
     REF_FILE.write_text(json.dumps(refs + [key], indent=2))
@@ -78,7 +101,7 @@ def add_ref(ref: str, source: str = "user", info: dict | None = None) -> None:
 
 def remove_ref(ref: str) -> None:
     key = _key(ref)
-    REF_FILE.write_text(json.dumps([r for r in load_refs() if r.lower() != key.lower()], indent=2))
+    REF_FILE.write_text(json.dumps([r for r in _shared() if r.lower() != key.lower()], indent=2))
     meta = load_meta()
     if meta.pop(key, None) is not None:
         _meta_file().write_text(json.dumps(meta, indent=1))

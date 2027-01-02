@@ -32,12 +32,13 @@ def _meta(root, slug, **kw):
     (d / "meta.json").write_text(json.dumps({"title": slug, "format": "short", "uploaded_at": "2026-10-19T05:00:00Z", **kw}))
 
 
-def test_a_held_upload_does_not_use_up_the_days_pace_limit(tmp_path, monkeypatch):
+def test_the_state_counts_hand_offs_of_the_day_and_marks_exported_videos(tmp_path, monkeypatch):
     import config
-    import upload
     monkeypatch.setattr(config, "OUT", tmp_path / "output")
-    _meta(config.OUT, "held-old", video_id="a", hold=True, publish_at="2026-10-19T17:00:00Z")
-    _meta(config.OUT, "live", video_id="b", publish_at="2026-10-19T16:00:00Z")
-    assert upload.uploads_today(config.OUT, NOW) == 1
+    _meta(config.OUT, "sent", exported_at=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), publish_at="2026-10-19T16:00:00Z")
+    _meta(config.OUT, "new", publish_at="2026-10-19T17:00:00Z")
     st = autopilot.build_state(NOW, {**autopilot.load_config()})
-    assert st["uploads_today"] == 1 and st["uploads_by_format"] == {"short": 1}
+    assert st["exported_today"] == 1
+    assert {v["slug"]: v["exported"] for v in st["videos"]} == {"new": False, "sent": True}
+
+

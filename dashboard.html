@@ -720,8 +720,7 @@ function nextStep(){
   const rev=S.videos.find(v=>v.state==="needs review");
   if(rev)return{icon:"play",title:"Watch your new video",text:`"${esc(rev.title)}" is ready. Watch it, then approve it.`,btn:`<button class="btn" onclick="go('videos',{slug:'${rev.slug}'})">Watch and review</button>`};
   const ap=S.videos.find(v=>v.state==="approved");
-  if(ap&&S.youtube.token)return{icon:"upload-simple",title:"Ready to upload",text:`"${esc(ap.title)}" is approved. It uploads as private first, so nothing goes public by accident.`,btn:`<button class="btn" onclick="go('videos',{slug:'${ap.slug}'})">Open and upload</button>`};
-  if(ap)return{icon:"plugs-connected",title:"Connect YouTube to upload",text:`"${esc(ap.title)}" is approved, but no channel is connected yet.`,btn:`<button class="btn" onclick="go('youtube')">Connect YouTube</button>`};
+  if(ap)return{icon:"upload-simple",title:"Ready to hand off",text:`"${esc(ap.title)}" is approved. Hand it off to your publishing platform.`,btn:`<button class="btn" onclick="go('videos',{slug:'${ap.slug}'})">Open</button>`};
   if(!S.queue.length)return{icon:"lightning",title:"Add some topics",text:"The queue is empty. Let the writer suggest ideas, or type your own.",btn:`<button class="btn" onclick="go('create')">Find topics</button>`};
   return{icon:"film-strip",title:"Create the next video",text:`Up next: "${esc(S.queue[0])}"`,btn:`<button class="btn" onclick="go('create')">Go to Create</button>`};
 }
@@ -865,7 +864,7 @@ function videos(m){
         <div class="panel pad stack" style="gap:12px">
           <h2>Next</h2>
           ${v.state==="needs review"?`<p class="sub">Watch the whole video first. Approving tells the system you checked it.</p><div><button class="btn" onclick="approve('${v.slug}')">${ico("check-circle")}I watched it, approve</button></div>`:""}
-          ${v.state==="approved"?(yt?`<p class="sub">Private is the safe default. You can make it public later in YouTube Studio.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="upl('${v.slug}',false)">${ico("upload-simple")}Upload as private</button><button class="btn quiet" onclick="upl('${v.slug}',true)">Upload as public</button></div>`:`<p class="sub">Connect your YouTube channel to upload this video.</p><div><button class="btn" onclick="go('youtube')">${ico("plugs-connected")}Connect YouTube</button></div>`):""}
+          ${v.state==="approved"?(v.exported_to?`<p class="sub">Handed off to your publishing platform: <span class="mono">${esc(v.exported_to)}</span></p>`:`<p class="sub">Autopilot hands it off after its final check. You can hand it off now: video, thumbnail, captions and post text go into the handoff folder for your platform.</p><div><button class="btn" onclick="handoff('${v.slug}')">${ico("upload-simple")}Hand off now</button></div>`):""}
           ${v.state==="uploaded"?`<p class="sub">This video is on your channel.</p><div><a class="btn quiet" target="_blank" rel="noopener" href="https://youtu.be/${esc(v.video_id)}">Open on YouTube</a></div>`:""}
         </div></div>
       <div class="panel pad stack"><h2>Title and description</h2>
@@ -900,7 +899,7 @@ function reviewPanel(v){
   <details><summary class="mute" style="cursor:pointer">Passed checks (${good.length})</summary><div class="checks">${good.map(row).join("")}</div></details>`:empty("shield-check","Not checked yet","The reviewer agent checks the files, the script and the metadata before anything is uploaded.")}
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn quiet" ${b||v.state==="uploaded"?"disabled":""} onclick="job('review',['${v.slug}'])">${ico("shield-check")}${r?"Check again":"Run the reviewer"}</button>
   ${v.state!=="uploaded"?`<button class="btn quiet" onclick="apHold('${v.slug}',${!v.hold})">${ico("hand-palm")}${v.hold?"Release hold":"Hold this video"}</button>`:""}</div>
-  ${v.hold?`<p class="help">On hold: autopilot will not upload this video.</p>`:""}</div>`}
+  ${v.hold?`<p class="help">On hold: autopilot will not hand off this video.</p>`:""}</div>`}
 function thumbPanel(v){
   const b=running();
   return `<div class="panel pad stack" style="gap:12px"><h2>Thumbnail</h2>
@@ -919,12 +918,9 @@ function seoPanel(v){
 async function useTitle(slug,t){await api("/api/video/update",{slug,title:t});toast("Title updated");refresh(true)}
 function makeThumbs(slug){const h=(document.getElementById("hk")?.value||"").trim();editing=false;job("thumbs",h?[slug,h]:[slug])}
 async function chooseThumb(slug,n){await api("/api/thumbs/choose",{slug,n});toast("Thumbnail selected");refresh(true)}
-async function approve(slug){await api("/api/video/approve",{slug});toast("Approved. You can upload it now.");refresh(true)}
+async function approve(slug){await api("/api/video/approve",{slug});toast("Approved. It goes to your publishing platform after its final check.");refresh(true)}
 async function saveMeta(slug){await api("/api/video/update",{slug,title:document.getElementById("et").value,description:document.getElementById("ed").value});editing=false;toast("Saved");refresh(true)}
-function upl(slug,pub){
-  if(!confirm(pub?"Publish this video PUBLICLY on your channel?":"Upload this video to your channel as private?"))return;
-  job("upload",pub?[slug,"--public"]:[slug]);
-}
+function handoff(slug){job("export",[slug])}
 
 /* ---------- Create ---------- */
 function capNote(){
@@ -967,7 +963,7 @@ async function autopilot(m){
   if(!editing||!AP){try{await apRefresh()}catch(e){return}}
   const A=AP,c=A.config,last=A.status.last_tick,busy=!!running()||A.status.running;
   if(!apSlots)apSlots=c.slots.map(x=>({...x}));if(!apShort)apShort=c.short_slots.map(x=>({...x}));
-  const warn=[];if(!S.youtube.token)warn.push("YouTube is not connected, so nothing can be uploaded yet.");if(!S.health.ollama)warn.push("No model is set up for the script writer. Open Settings and turn on the free OpenRouter models.");if(!A.timer_installed)warn.push("The 30 minute timer is not installed. Run ./scripts/install-timers.sh once so autopilot runs by itself.");
+  const warn=[];if(!S.health.ollama)warn.push("No model is set up for the script writer. Open Settings and turn on the free OpenRouter models.");if(!A.timer_installed)warn.push("The 30 minute timer is not installed. Run ./scripts/install-timers.sh once so autopilot runs by itself.");
   const did=last?last.actions.reduce((a,x)=>(a[x.do]=(a[x.do]||0)+1,a),{}):{};
   m.innerHTML=`<div class="head"><h1>Autopilot</h1><p class="sub">Picks topics, makes videos, checks them and schedules them. Every video waits for a public time, so you can stop it before it goes live.</p></div>
   <div class="seg" role="tablist" aria-label="Autopilot sections">${[["overview","Overview",A.needs_you.length],["schedule","Schedule",A.scheduled.length],["rules","Rules",0],["research","Research",0]].map(([k,l,n])=>`<button type="button" role="tab" id="aps-${k}" aria-selected="${apSub===k}" aria-controls="apwrap" onclick="apSubSet('${k}')">${l}${n?`<small>${n}</small>`:""}</button>`).join("")}</div>
@@ -1110,7 +1106,7 @@ async function apChannelAdd(){const i=document.getElementById("ch_in");if(!i.val
 async function apAgentChannels(){const g=id=>document.getElementById(id);await api("/api/agent/config",{auto_channels:g("ag_auto").checked,auto_per_day:parseInt(g("ag_perday").value,10),max_auto:parseInt(g("ag_max").value,10),auto_topics:g("ag_topics").checked,topics_per_day:parseInt(g("ag_tpd").value,10)});editing=false;toast("Saved");AP=null;refresh(true)}
 async function apChannelRemove(b){await api("/api/channels/remove",{ref:b.dataset.r});AP=null;refresh(true)}
 async function apChannelSuggest(b){await api("/api/channels/add",{ref:b.dataset.r});toast("Channel added");AP=null;refresh(true)}
-async function apHold(slug,hold){await api("/api/autopilot/hold",{slug,hold});toast(hold?"On hold. It will not be uploaded.":"Released");AP=null;refresh(true)}
+async function apHold(slug,hold){await api("/api/autopilot/hold",{slug,hold});toast(hold?"On hold. It will not be handed off.":"Released");AP=null;refresh(true)}
 async function apNews(b){await api("/api/news/queue",{topic:b.dataset.t,sources:JSON.parse(b.dataset.s),week:b.dataset.w});toast("Queued. Autopilot will make it.");AP=null;refresh(true)}
 
 /* ---------- Niche (user studios) ---------- */

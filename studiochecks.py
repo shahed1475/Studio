@@ -306,9 +306,9 @@ def main(argv: list[str] | None = None) -> int:
         elif which == "video":
             rows = check_video(folder, meta, quick="--quick" in argv)
         else:
-            import upload
+            import handoff
 
-            rows = check_publish_ready(meta, uploads_today=upload.uploads_today(config.OUT, dt.datetime.now(dt.timezone.utc)))
+            rows = check_publish_ready(meta, uploads_today=handoff.exported_today(config.OUT, dt.datetime.now(dt.timezone.utc)))
     except FileNotFoundError as e:
         print(e)
         return 2

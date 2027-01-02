@@ -39,12 +39,11 @@ A studio that researches, writes, voices, illustrates, renders, reviews and sche
 - Verify asset provenance and licensing before use (`studiochecks.py licenses`). Allowed (the owner's decision of 10 Nov 2026, which widened "public domain, CC0, labelled AI art only"): public domain, CC0, CC BY, CC BY-SA, NASA media (never with NASA logos), the Pixabay Content License and labelled AI art. Every real item keeps its address, licence, credit and date (`meta["assets"]`), and every item that needs a credit (CC BY, CC BY-SA, NASA, Pixabay) is written into the description YouTube receives, under "Footage and image credits:" (the gate fails without it). Never: non-commercial, no-derivatives, all rights reserved, fair use, used with permission, GFDL, Pexels (not on the owner's list). One rule, in `licences.py`; real pictures come first (`realmedia.py`), drawn ones only where nothing real fits.
 - A successful ffmpeg exit code is not proof of content quality. Look at frames (`videoinspect.py`) and say what was and was not seen.
 
-## E. Publishing safety
-- Every video goes through the reviewer and a review window before it is public. Uploads are private with a scheduled time.
-- Never publish publicly, make a private video public, delete videos, or change channel settings without the owner's explicit approval in the conversation.
-- The owner has switched Autopilot on with auto-approve and a 24-hour veto window. Scheduled publishing by Autopilot is the owner's standing decision. It does not extend to anything an assistant does on its own.
-- Verify uploads with the real API response (`upload_check` in `meta.json`, `verify_upload.py`). Keep the video id, metadata, status and errors.
-- Prevent duplicate uploads on retry: `upload_started` is written first, and a retry looks for the earlier copy before sending.
+## E. Publishing (changed 29 Dec 2026, owner's order)
+- The studio no longer uploads or posts anywhere. Its last step is the hand-off (`handoff.py`, `run.py export NAME`, skill `studio-handoff`): an approved video that passed its final check is written to `handoff/<channel>/<publish time>_<slug>/` (video, thumbnail, Short cover, captions, `post.json` with title, description and licence credits, `made_with_ai: true`). The owner's own platform posts it to YouTube, Facebook, Instagram or TikTok.
+- `upload.py` keeps only the YouTube sign-in, for reading analytics, comments and the channel. Never add code that uploads, publishes, deletes or changes a video or channel setting.
+- Older agents that act on videos already on YouTube (`recheck`, `guardian`, `titletest`, `safety`) only touch records with a `video_id`; hand-off records have none. They are candidates for removal (the owner decides).
+- Every video still goes through the reviewer and the final check before it is handed off. The 24-hour review window and auto-approve stay the owner's settings.
 
 ## F. Completion reports
 For every task report: 1) what changed; 2) what evidence supports the factual content; 3) which tests actually ran and their results; 4) which claims or outputs remain unverified; 5) copyright, licensing or platform-policy risks; 6) what needs the owner's approval.

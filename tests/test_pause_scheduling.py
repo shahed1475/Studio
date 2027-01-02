@@ -22,18 +22,18 @@ def plan(cfg, *videos):
 def test_a_ready_video_is_scheduled_normally_and_not_when_the_owner_paused_scheduling():
     ready = vid("ready-short", format="short", verdict="pass", approved=True)
     assert ("schedule", "ready-short") in plan(CFG, ready)
-    assert not {"schedule", "upload"} & {a for a, _ in plan(PAUSED, ready)}
+    assert not {"schedule", "export"} & {a for a, _ in plan(PAUSED, ready)}
 
 
-def test_a_video_that_already_has_a_time_is_not_uploaded_while_paused():
+def test_a_video_that_already_has_a_time_is_not_handed_off_while_paused():
     planned = vid("planned", format="doc", verdict="pass", approved=True, publish_at="2026-10-19T14:00:00Z")
-    assert ("upload", "planned") in plan(CFG, planned)
-    assert ("upload", "planned") not in plan(PAUSED, planned)
+    assert ("export", "planned") in plan(CFG, planned)
+    assert ("export", "planned") not in plan(PAUSED, planned)
 
 
 def test_the_executors_refuse_too_in_case_something_else_calls_them():
     assert "paused" in autopilot.do_schedule("s1", PAUSED, NOW)["skipped"]
-    assert "paused" in autopilot.do_upload("s1", PAUSED, NOW)["skipped"]
+    assert "paused" in autopilot.do_export("s1", PAUSED, NOW)["skipped"]
 
 
 def test_the_default_is_off_so_nothing_changes_for_a_studio_that_never_sets_it():

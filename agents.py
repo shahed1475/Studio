@@ -18,7 +18,7 @@ AGENTS = {
     "compliance": {"job": None, "cmds": [], "hands_to": []},
     "reviewer": {"job": None, "cmds": ["review", "listen", "judges"], "hands_to": ["compliance", "qa", "fixer", "publisher"]},
     "fixer": {"job": "unstick", "cmds": ["repair", "unstick"], "hands_to": ["reviewer"]},
-    "publisher": {"job": None, "cmds": ["upload", "schedule"], "hands_to": ["recheck", "health"]},
+    "publisher": {"job": None, "cmds": ["export", "schedule"], "hands_to": ["recheck", "health"]},
     "recheck": {"job": "recheck", "cmds": ["recheck"], "hands_to": ["guardian"]},
     "titletest": {"job": "titletest", "cmds": ["titletest"], "hands_to": ["reporter"]},
     "guardian": {"job": "guardian", "cmds": ["guardian"], "hands_to": ["autopilot"]},
@@ -32,7 +32,7 @@ AGENTS = {
     "doctor": {"job": "doctor", "cmds": ["doctor"], "hands_to": ["scriptreview"]},
 }
 # What Autopilot's actions are, in agent terms (an action not listed works under the autopilot playbook).
-ACTIONS = {"review": "reviewer", "fix": "fixer", "polish": "fixer", "prelaunch": "publisher", "schedule": "publisher", "upload": "publisher",
+ACTIONS = {"review": "reviewer", "fix": "fixer", "polish": "fixer", "prelaunch": "publisher", "schedule": "publisher", "export": "publisher",
            "ideas": "research", "make": "creator", "make_short": "creator", "make_clip": "clipper", "make_news": "news"}
 
 
