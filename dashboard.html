@@ -1434,6 +1434,7 @@ async function settings(m){
   ${L&&L.anthropic?anthropicCard(L.anthropic):""}
   ${xllmCard()}
   ${alertsCard()}
+  <div class="panel pad stack" style="margin-top:16px" id="voicecard"><h2>Voice</h2><div class="stack" id="voicebox"></div></div>
   <div class="panel pad stack" style="margin-top:16px"><h2>Picture and footage libraries</h2>
     <p class="sub">Wikimedia Commons, The Met, Art Institute of Chicago, Cleveland Museum, NASA, Internet Archive, Openverse need no key. Smithsonian, Pixabay and Pexels need one. This only searches: nothing is downloaded or used in a video.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><div class="grow"><label for="srcq" style="position:absolute;left:-9999px">Search word</label><input id="srcq" value="pyramids" maxlength="60"></div><button class="btn" id="srcbtn" onclick="testSources()">Test all libraries</button></div>
@@ -1445,10 +1446,15 @@ async function settings(m){
       <div><span class="grow">Free disk space</span><span class="mono mute">${h.disk_free_gb} GB</span></div>
     </div>
     <p class="help">Rules kept on purpose: every video passes the reviewer and, unless you approve it yourself, Autopilot's checks (you can hold any video), uploads are labelled as AI-narrated, uploads default to private, at most 2 uploads a day, and every published video is checked on YouTube afterwards. Change voice or model with the YT_VOICE and YT_MODEL environment variables, and the niche in niche.json.</p></div>`;
-  foldCards(m);
+  foldCards(m);voiceLoad();
 }
 /* every card but the $0 one is a closed row: open what you came for. What you opened stays open after a save. */
 const openFolds=new Set();
+async function voiceLoad(){const b=document.getElementById("voicebox");if(!b)return;let v;try{v=await api("/api/voice")}catch(e){return}
+  const pick=(k,t,d,off)=>`<label class="vpick"><input type="radio" name="vo" ${v.engine===k?"checked":""} ${off?"disabled":""} onchange="safe(()=>voiceSet('${k}'))"><span><b>${t}</b><span class="mute" style="display:block">${d}</span></span></label>`;
+  b.innerHTML=pick("edge","Online voice","Microsoft Edge. Free and the most natural, but it can stop working without notice.")+pick("kokoro","Voice on this PC","Kokoro. Free, open source, needs no graphics card."+(v.installed?"":" Not downloaded yet."),!v.installed)
+  +(v.installed?`<p class="mute">If the online voice stops, a video is narrated by the voice on this PC by itself.</p>`:`<div><button class="btn quiet" onclick="job('voice',['setup'])">Download it (${v.megabytes} MB)</button></div><p class="mute">Once it is here it also takes over by itself when the online voice stops.</p>`)}
+async function voiceSet(k){await api("/api/voice",{engine:k});toast("Voice saved");voiceLoad()}
 let wantCard=null;
 function openSetting(id){openFolds.add(id);wantCard=id;go('settings')}  // straight to one closed card
 function foldCards(m){

@@ -71,6 +71,7 @@ Growth and research:
   python run.py learn            the weekly report from our own numbers
   python run.py audit-queue      rank and check the topic queue
   python run.py tidy-strategies  tidy the growth agent's strategy list
+  python run.py voice [setup]  which voice narrates; setup downloads the free voice that runs on this PC (about 115 MB, once)
   python run.py post [NAME [--again]]  finished videos and where your own scheduler has them; with a name, send that one now
   python run.py channel-sync [--apply]   read the channel and write its real video ids into local records
   python run.py writer-bench     free models write Short scripts, scored by free rules (nothing trained)
@@ -1148,6 +1149,16 @@ def cmd_export(name: str, args: list[str]) -> None:
     print(f"Ready to post: {out}")
 
 
+def cmd_voice(args: list[str]) -> None:
+    """The voice that runs on this PC (localvoice.py)."""
+    import localvoice
+
+    if args[:1] == ["setup"]:
+        localvoice.setup()
+    v = localvoice.view()
+    print(f"Narration voice: {'the voice on this PC' if v['engine'] == 'kokoro' else 'Microsoft Edge (online)'}. The voice on this PC is {'ready' if v['installed'] else 'not downloaded: run.py voice setup'}.")
+
+
 def cmd_post(args: list[str]) -> None:
     """Finished packages and the owner's own scheduler (posting.py)."""
     import posting
@@ -1650,6 +1661,8 @@ def main() -> None:
         key = llm.api_key()
         out = dailyreport.run(credit=risk.credit_left(key) if key else None)
         print(out.get("text") if out.get("written") else "today's report was already written")
+    elif a[0] == "voice":
+        cmd_voice(a[1:])
     elif a[0] == "post":
         cmd_post(a[1:])
     elif a[0] == "free":  # the studio at $0: which free service does each job, and the switch (freesetup.py)
