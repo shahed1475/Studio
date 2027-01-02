@@ -5,6 +5,7 @@ import re
 import statistics
 from pathlib import Path
 
+import audience
 import config
 import scriptgen
 
@@ -54,7 +55,7 @@ def search_niche(queries: list[str], yt=None) -> list[dict]:
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%SZ")
     ids: list[str] = []
     for q in queries[:6]:  # 100 quota units each
-        res = yt.search().list(q=q, part="id", type="video", maxResults=8, order="viewCount", regionCode="US",
+        res = yt.search().list(q=q, part="id", type="video", maxResults=8, order="viewCount", regionCode=audience.region(),
                                relevanceLanguage="en", publishedAfter=since).execute()
         ids += [i["id"]["videoId"] for i in res.get("items", []) if i["id"]["videoId"] not in ids]
     out = []
@@ -85,7 +86,7 @@ def search_fresh(queries: list[str], yt=None, now: dt.datetime | None = None, da
     ids: list[str] = []
     for q in queries[:FRESH_SEARCHES]:
         extra = {"videoDuration": "short"} if kind == "short" else {}
-        res = yt.search().list(q=q, part="id", type="video", maxResults=15, order="viewCount", regionCode="US", relevanceLanguage="en", publishedAfter=since, **extra).execute()
+        res = yt.search().list(q=q, part="id", type="video", maxResults=15, order="viewCount", regionCode=audience.region(), relevanceLanguage="en", publishedAfter=since, **extra).execute()
         ids += [i["id"]["videoId"] for i in res.get("items", []) if i["id"]["videoId"] not in ids]
     found = []
     for k in range(0, len(ids), 50):

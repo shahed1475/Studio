@@ -8,11 +8,12 @@ import datetime as dt
 import os
 from pathlib import Path
 
+import audience
 import config
 import governor
 import scheduler
 
-TZ_AUDIENCE = "America/New_York"
+TZ_AUDIENCE = audience.zone()
 TZ_OWNER = "Asia/Dhaka"
 MATCH = dt.timedelta(hours=6)  # a scheduled video belongs to the slot it is within 6 hours of
 
@@ -88,7 +89,7 @@ def rows(cfg: dict, videos: list[dict], now: dt.datetime, per_format: int | None
         drafts = sorted((v for v in mine if coming(v) and (v.get("verdict") != "pass" or v.get("facts_open"))), key=_draft_key)
         for at in slots:
             starts = at - dt.timedelta(hours=cfg["review_window_hours"] + cfg["prepare_hours"])
-            row = {"format": fmt, "at": scheduler.to_rfc3339(at), "us": scheduler.fmt_local(at, TZ_AUDIENCE), "bd": scheduler.fmt_local(at, TZ_OWNER),
+            row = {"format": fmt, "at": scheduler.to_rfc3339(at), "us": scheduler.fmt_local(at, TZ_AUDIENCE), "viewers": audience.clocks(at), "bd": scheduler.fmt_local(at, TZ_OWNER),
                    "slug": None, "title": "", "status": "empty", "starts_us": scheduler.fmt_local(starts, TZ_AUDIENCE), "starts_bd": scheduler.fmt_local(starts, TZ_OWNER)}
             if at in taken:
                 v = taken[at]
