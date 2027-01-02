@@ -251,6 +251,22 @@ def _draft_topic(fmt: str) -> str | None:
 
 
 def _best_topic(fmt: str) -> str | None:
+    """The next topic (_pick_topic), noted as in work until its script is saved. One left over from a run that never finished its script goes back to the queue first."""
+    left = topicqueue.working_on(fmt)
+    if left and left == _draft_topic(fmt):
+        left = None  # its written draft waits for a judge and is picked up again below: not a failure
+    if left:
+        import agentlog
+
+        _, kept = topicqueue.rescue(fmt)
+        agentlog.event("info", f"{'Put back' if kept else 'Gave up on'} a topic: {left[:70]}", "Its script was not finished last time (a failed check, a restart or a power cut). "
+                       + ("It is back at the end of the queue." if kept else f"It failed {topicqueue.MAX_TRIES} times, so it left the queue."))
+    topic = _pick_topic(fmt)
+    topicqueue.set_working(fmt, topic)
+    return topic
+
+
+def _pick_topic(fmt: str) -> str | None:
     """The queued topic the research and growth data like best that can be made well; the first in the queue if that ranking cannot run."""
     import topicrank
 
@@ -456,6 +472,8 @@ def _cmd_make(topic: str | None = None, extra: dict | None = None) -> Path:
     if not data:
         raise SystemExit("could not generate a script")
     data.update(extra or {})
+    if topicqueue.working_on("short") == topic:
+        topicqueue.set_working("short", None)  # from here _produce_short looks after the topic
     return _produce_short(data, topic, pending=not extra)
 
 
@@ -512,7 +530,7 @@ def _produce_short(data: dict, topic: str, requeue: bool = True, pool_size: int 
 
         bl_got = _blender_scenes(data, durations, "short", (config.WIDTH, config.HEIGHT))  # a vertical globe at the story's place, a true-to-the-line 3D scene (blenderscenes.py)
         bl_still = {data["lines"][i]["text"]: (pic, credit) for i, (pic, credit) in bl_got.items() if pic.suffix.lower() == ".png"}
-        art = lambda l: bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), topic, vertical=True, style=data.get("art_style"), case=_is_case(data))
+        art = lambda l: bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), topic, vertical=True, style=data.get("art_style"), case=_is_case(data), lines=data["lines"])
         finder = _real_finder(data, "short")
         clips, credits, stats = footage.scene_images(data["lines"], topic, data.get("anchors") or [], pool_size=pool_size, judge=_image_judge(topic),
                                                      art=art, art_limit=12 if data.get("art_style") == "3d" else aiart.MAX_PER_VIDEO["short"],
@@ -729,6 +747,8 @@ def _cmd_doc(topic: str | None = None, photo: bool = False, extra: dict | None =
     data.update(extra or {})
     PENDING_DOC.parent.mkdir(parents=True, exist_ok=True)
     _write_pending({"data": data, "folder": "", "tries": 0})
+    if topicqueue.working_on("doc") == topic:
+        topicqueue.set_working("doc", None)  # the script is saved: a later stop resumes it
     return _produce_doc(data)
 
 
@@ -825,7 +845,7 @@ def _produce_doc(data: dict, folder: Path | None = None) -> Path:
         forced, ran_out, short_of_art = _forced_art(data), [], []
 
         def art(l):  # a line Blender drew is not drawn again; style "3d": a 3D animated-film look
-            got = bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), data["topic"], style=data.get("art_style"), case=_is_case(data))
+            got = bl_still.get(l["text"]) or aiart.generate(l["text"], l.get("visual", ""), data["topic"], style=data.get("art_style"), case=_is_case(data), lines=data["lines"])
             if got is None and _free_pictures_spent():
                 (ran_out if l["text"] in forced else short_of_art).append(l["text"])  # a scene that must (or could) be drawn found today's free allowance spent
             return got

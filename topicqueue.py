@@ -124,6 +124,45 @@ def requeue_failed(topic: str) -> bool:
         return keep
 
 
+def _work_file():
+    return config.ROOT / "data" / "topic_in_work.json"
+
+
+def working_on(fmt: str) -> str | None:
+    """The topic Autopilot picked for this format whose script is not finished."""
+    try:
+        got = json.loads(_work_file().read_text())
+    except (OSError, ValueError):
+        return None
+    return got.get(fmt) if isinstance(got, dict) else None
+
+
+def set_working(fmt: str, topic: str | None) -> None:
+    """A picked topic leaves the queue before its script is written. It is noted here until the script is saved, so a failed script, a restart or a power cut in
+    between cannot lose it (2 Jan 2027: The Lost Colony of Roanoke was chosen and then gone, with no film, no error and no topic)."""
+    f = _work_file()
+    with filelock.locked(config.TOPICS_FILE):
+        try:
+            got = json.loads(f.read_text())
+        except (OSError, ValueError):
+            got = {}
+        got = got if isinstance(got, dict) else {}
+        if got.get(fmt) == topic:
+            return
+        f.parent.mkdir(parents=True, exist_ok=True)
+        filelock.write_atomic(f, json.dumps({**{k: v for k, v in got.items() if k != fmt}, **({fmt: topic} if topic else {})}))
+
+
+def rescue(fmt: str) -> tuple[str, bool] | None:
+    """(topic, kept) for a topic whose script was never finished: back in the queue, or dropped after MAX_TRIES. None when there is none."""
+    topic = working_on(fmt)
+    if not topic:
+        return None
+    kept = requeue_failed(topic)
+    set_working(fmt, None)
+    return topic, kept
+
+
 INSTRUCTION = re.compile(r"^\s*(create|focus|make|build|produce|write|use|retell|tell|develop|craft|prepare|publish|post|try|consider|add|explore|highlight|continue)\b", re.I)
 
 
