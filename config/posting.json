@@ -1,0 +1,22 @@
+{
+ "_doc": "How a finished package (handoff.py) becomes a post in a scheduler the owner runs (posting.py). `platforms` maps the studio's platform name to the scheduler's own account types and the settings it needs there. {words} in braces are filled from the package: title, tags, thumbnail, made_for_kids. Change a setting here, not in code.",
+ "checked": "2027-01-02, https://docs.postiz.com/public-api/introduction and the provider pages beside it",
+ "services": {
+  "postiz": {
+   "label": "Postiz (free, runs on your PC)",
+   "licence": "AGPL-3.0",
+   "default_url": "http://localhost:4007",
+   "api": "/api/public/v1",
+   "setup": "docs/POSTING.md",
+   "platforms": {
+    "youtube": {"types": ["youtube"], "settings": {"__type": "youtube", "title": "{title}", "type": "public", "selfDeclaredMadeForKids": "{made_for_kids}", "tags": "{tags}", "thumbnail": "{thumbnail}"}, "note": "Postiz has no AI box for YouTube. Tick “Altered content” in YouTube Studio when a video shows realistic AI scenes."},
+    "tiktok": {"types": ["tiktok"], "settings": {"__type": "tiktok", "privacy_level": "PUBLIC_TO_EVERYONE", "duet": true, "stitch": true, "comment": true, "autoAddMusic": "no", "brand_content_toggle": false, "brand_organic_toggle": false, "video_made_with_ai": true, "content_posting_method": "DIRECT_POST"}, "note": "TikTok keeps posts private until it has reviewed the developer app you connect to Postiz."},
+    "instagram": {"types": ["instagram", "instagram-standalone"], "settings": {"__type": "{type}", "post_type": "post"}, "note": "Instagram needs a professional account."},
+    "facebook": {"types": ["facebook"], "settings": {"__type": "facebook", "title": "{title}"}, "note": "Posts to a Page, not to a personal profile."},
+    "threads": {"types": ["threads"], "settings": {"__type": "threads"}, "note": ""},
+    "pinterest": {"types": ["pinterest"], "settings": {"__type": "pinterest", "title": "{title}"}, "note": "Choose the board in Postiz before it goes out."},
+    "x": {"types": ["x"], "settings": {"__type": "x", "who_can_reply_post": "everyone", "made_with_ai": true}, "note": "X charges for its API, so this is not a $0 route."}
+   }
+  }
+ }
+}

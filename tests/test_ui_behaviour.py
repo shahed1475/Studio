@@ -308,14 +308,13 @@ def test_every_status_badge_uses_a_style_that_exists(app, page):
     assert not [w for w in words if w and w[0].islower()], words  # a raw planner status ('empty') is never shown as a label
 
 
-def test_the_next_step_card_on_a_phone_has_no_empty_band_above_its_button(app):
+def test_home_shows_one_next_step_with_one_button_in_reach_on_a_phone(app):
     b, url = app
-    b.size(390, 900, True)
+    b.size(390, 844, True)
     b.open(url + "/#home")
-    b.js("new Promise(r=>setTimeout(r,700))")
-    gap = b.js("(()=>{const c=document.querySelector('.next'),t=c.querySelector('.grow'),btn=c.lastElementChild;"
-               "const p=t.lastElementChild.getBoundingClientRect();return btn.getBoundingClientRect().top-p.bottom})()")
-    assert 0 <= gap <= 24, gap
+    b.until("!!document.querySelector('.hero .btn')")
+    assert b.js("document.querySelectorAll('.hero .btn').length") == 1
+    assert b.js("(()=>{const r=document.querySelector('.hero .btn').getBoundingClientRect(),t=document.getElementById('tabbar').getBoundingClientRect();return r.height>=44&&r.bottom<t.top})()")
 
 
 def test_settings_does_not_ask_for_a_pexels_key(app):
@@ -324,4 +323,5 @@ def test_settings_does_not_ask_for_a_pexels_key(app):
     b.open(url + "/#settings")
     b.js("new Promise(r=>setTimeout(r,700))")
     assert b.js("document.getElementById('pk')") is None
+    b.js("document.querySelectorAll('.fold').forEach(d => d.open = true)")
     assert "Not used" in b.js("document.body.innerText")

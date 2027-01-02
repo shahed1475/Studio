@@ -29,11 +29,11 @@ def test_every_icon_the_page_uses_exists():
 
 def test_every_tab_in_the_navigation_has_a_view_and_the_new_ones_are_first_class():
     js = script()
-    tabs = re.findall(r'\["([a-z]+)","[A-Za-z ]+","[a-z-]+"\]', re.search(r"const NAV=(.*?);\s*const TOOLS=(.*?);", js, re.S).group(0))
+    places = re.findall(r'\["([a-z]+)","[A-Za-z ]+","[a-z-]+"\]', re.search(r"const NAV=(.*?);", js, re.S).group(0))
+    tabs = re.findall(r'\["([a-z]+)","[A-Za-z ]+"\]', re.search(r"const TABS=(.*?);", js, re.S).group(0))
     table = re.search(r"\(\{([a-z,]+)\}\)\[tab\]", js).group(1).split(",")
-    assert {"home", "live", "videos", "autopilot", "footage", "channels"} <= set(tabs) and set(tabs) <= set(table) | {"niche"}, (tabs, table)
-    nav_order = [t for t in tabs][:4]
-    assert nav_order == ["home", "live", "videos", "autopilot"]  # the phone's tab bar shows the first four
+    assert {"home", "live", "videos", "autopilot", "footage", "channels", "tools", "posting", "health"} <= set(tabs) and set(tabs) <= set(table) | {"niche"}, (tabs, table)
+    assert places == ["home", "create", "videos", "autopilot"] and len(tabs) == len(set(tabs))  # five places with Settings, and every page is in exactly one of them
     assert "pagelinks" not in HTML.split("<body>")[1]  # no more tiny text links at the foot of the sidebar
 
 
@@ -175,7 +175,7 @@ def test_the_palette_is_navy_with_one_accent_and_every_text_pair_passes_wcag_aa(
         for k in ("bg", "surface", "ink", "accent", "ok", "warn", "bad"):
             assert pl[k] == light[k] and pd[k] == dark[k], (f, k)
     assert "rgba(255,190,0" not in HTML  # the amber policy-hold fill is gone
-    assert "studio.css?v=7" in HTML  # browsers fetch the new stylesheet, not a cached v4 one
+    assert "studio.css?v=8" in HTML  # browsers fetch the new stylesheet, not a cached older one
 
 
 def test_status_is_carried_by_an_icon_and_a_fill_not_by_colour_alone():

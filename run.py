@@ -71,6 +71,7 @@ Growth and research:
   python run.py learn            the weekly report from our own numbers
   python run.py audit-queue      rank and check the topic queue
   python run.py tidy-strategies  tidy the growth agent's strategy list
+  python run.py post [NAME [--again]]  finished videos and where your own scheduler has them; with a name, send that one now
   python run.py channel-sync [--apply]   read the channel and write its real video ids into local records
   python run.py writer-bench     free models write Short scripts, scored by free rules (nothing trained)
   python run.py writer-bench-judge   a few cents: Claude judges one bench model's scripts (a report, never training data)
@@ -1145,6 +1146,21 @@ def cmd_export(name: str, args: list[str]) -> None:
     print(f"Ready to post: {out}")
 
 
+def cmd_post(args: list[str]) -> None:
+    """Finished packages and the owner's own scheduler (posting.py)."""
+    import posting
+
+    try:
+        if args:
+            for name, r in posting.send(posting.find(args[0]), again="--again" in args).items():
+                print(f"{name}: {r['state']}" + (f" ({r['why']})" if r.get("why") else ""))
+            return
+    except posting.PostingError as e:
+        raise SystemExit(str(e)) from None
+    for v in posting.packages():
+        print(v["title"] + ": " + (", ".join(f"{x['platform']} {x.get('state', 'not sent yet')}" for x in v["platforms"]) or "no platform chosen"))
+
+
 def cmd_list() -> None:
     for m in sorted(config.OUT.glob("*/meta.json")):
         d = json.loads(m.read_text())
@@ -1632,6 +1648,8 @@ def main() -> None:
         key = llm.api_key()
         out = dailyreport.run(credit=risk.credit_left(key) if key else None)
         print(out.get("text") if out.get("written") else "today's report was already written")
+    elif a[0] == "post":
+        cmd_post(a[1:])
     elif a[0] == "free":  # the studio at $0: which free service does each job, and the switch (freesetup.py)
         import freesetup
 

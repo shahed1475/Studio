@@ -9,7 +9,7 @@ copies it into `handoff/<channel>/<publish time>_<slug>/` with everything a publ
     captions.srt     the captions, when the video has them
     post.json        title, description (with the licence credits the footage needs), tags, format, publish time, AI-narration note
 
-The owner's platform reads that folder and posts. Nothing here talks to the network. A package is written once per video:
+The owner's platform reads that folder and posts. posting.py can also copy a package into the owner's own scheduler, once they switch it on. A package is written once per video:
 `exported_at` and `exported_to` go into the record, and a second export refuses unless `force=True`.
 """
 from __future__ import annotations
@@ -99,12 +99,19 @@ def export(folder: Path, now: dt.datetime | None = None, force: bool = False, de
     except (OSError, ValueError, KeyError):
         pass  # an unreadable limits file must not stop the hand-off: the plain platform list stays
     (tmp / "post.json").write_text(json.dumps(post, indent=2, ensure_ascii=False))
+    for old in {out, Path(meta.get("exported_to") or out)}:  # a second hand-off of a video remembers where the first one was already sent (posting.py)
+        if (old / "posted.json").is_file():
+            shutil.copy2(old / "posted.json", tmp / "posted.json")
     if out.exists():
         shutil.rmtree(out)
     tmp.rename(out)
     records.merge(folder, {"exported_at": now.strftime(TS), "exported_to": str(out)})
     write_index(dest or HANDOFF)
     notify(out, post)
+    if dest is None:  # the real hand-off folder only
+        import posting
+
+        posting.after_handoff(out)  # into the owner's own scheduler, when they have switched it on
     return out
 
 

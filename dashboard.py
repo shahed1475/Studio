@@ -691,6 +691,84 @@ def _check_key_field(st: dict, field: str, value: str) -> None:
             raise ValueError(f"this key is already saved as the {name} key; each service needs its own key")
 
 
+MAX_EDIT_BYTES = 4 * 1024**3
+
+
+def replace_video(slug: str, stream, size: int) -> dict:
+    """Put the owner's hand edit in place of a video. The new file must be a video of the same shape; the old one is kept beside it (video.before_edit.mp4).
+    Every earlier check and approval is dropped: what they checked is not this file."""
+    import shutil
+    import tempfile
+
+    import platforms
+    import reviewer
+
+    folder = config.OUT / safe_slug(slug)
+    d = json.loads((folder / "meta.json").read_text())
+    if d.get("video_id") or d.get("exported_at"):
+        raise ValueError("this video has already been handed off")
+    if not 0 < size <= MAX_EDIT_BYTES:
+        raise ValueError("choose an MP4 of up to 4 GB")
+    if shutil.disk_usage(folder).free < size + 1024**3:
+        raise ValueError("there is not enough free disk space for this file")
+    fd, name = tempfile.mkstemp(dir=folder, prefix=".edit-", suffix=".mp4")
+    part = Path(name)
+    try:
+        with open(fd, "wb") as f:
+            left = size
+            while left:
+                chunk = stream.read(min(1 << 20, left))
+                if not chunk:
+                    raise ValueError("the upload stopped before the end")
+                f.write(chunk)
+                left -= len(chunk)
+        new, old = platforms.probe(part), platforms.probe(folder / "video.mp4")
+        if not new:
+            raise ValueError("this file is not a video the studio can read")
+        if old and (new["height"] > new["width"]) != (old["height"] > old["width"]):
+            raise ValueError("your edit has a different shape: export it upright for a Short, wide for a long video")
+        keep = folder / "video.before_edit.mp4"
+        if old and not keep.exists():
+            (folder / "video.mp4").replace(keep)
+        part.chmod(0o644)
+        part.replace(folder / "video.mp4")
+    finally:
+        part.unlink(missing_ok=True)
+    srt = folder / "captions.srt"
+    moved = not old or abs(new["seconds"] - old["seconds"]) > 0.5
+    if moved and srt.exists():
+        srt.replace(folder / "captions.before_edit.srt")  # its times belong to the old cut
+
+    def drop(r):
+        reviewer.invalidate(r)
+        r["approved"] = False
+        for k in ("approved_by", "publish_at"):
+            r.pop(k, None)
+        r["edited_by_hand"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    records.update(folder, drop)
+    return {"ok": True, "captions_set_aside": moved}
+
+
+def posting_route(path: str, b: dict) -> dict:
+    import posting
+
+    if __import__("tenantmode").is_tenant():
+        raise ValueError("not available in a user studio")
+    if path == "/api/posting/save":
+        st = load_settings()
+        new = posting.merged(st, b)
+        if str(b.get("key") or "").strip():
+            _check_key_field(st, "posting", new["posting"]["key"])
+        save_settings(new)
+        return posting.view()
+    if path == "/api/posting/accounts":
+        return {"accounts": posting.accounts()}
+    if path == "/api/posting/send":
+        return {"platforms": posting.send(posting.find(safe_slug(str(b.get("slug", "")))), again=b.get("again") is True)}
+    raise ValueError("unknown action")
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -842,6 +920,12 @@ class H(BaseHTTPRequestHandler):
             self.send_json(r) if r else self.send_json({"error": "no such report"}, 404)
         elif u.path == "/api/growth":
             self.send_json(growth_view())
+        elif u.path in ("/api/tools", "/api/posting"):  # the owner's own tools (toolbox.py) and scheduler (posting.py); the view never holds the key
+            import tenantmode
+
+            if tenantmode.is_tenant():
+                return self.send_json({"error": "only in the owner's studio"}, 404)
+            self.send_json(__import__("toolbox" if u.path == "/api/tools" else "posting").view())
         elif u.path == "/now":
             self.send_page_file("now.html")
         elif u.path == "/api/now":
@@ -1063,7 +1147,24 @@ class H(BaseHTTPRequestHandler):
         except Exception as e:
             self.send_json({"error": f"{e}"}, 400)
 
+    def do_PUT(self):
+        """One use: the owner's own edit of a video (replace_video). The same host, origin and login checks as do_POST; the file is streamed to disk, never held in memory."""
+        host, origin, u = self.headers.get("Host", ""), self.headers.get("Origin", ""), urlparse(self.path)
+        self.close_connection = True  # a refused upload is not read to its end
+        if host not in allowed_hosts() or (origin and urlparse(origin).netloc != host):
+            return self.send_json({"error": "forbidden"}, 403)
+        if not self._authed():
+            return self.send_json({"error": "sign in again"}, 401)
+        if u.path != "/api/video/replace":
+            return self.send_json({"error": "not found"}, 404)
+        try:
+            self.send_json(replace_video(parse_qs(u.query).get("slug", [""])[0], self.rfile, int(self.headers.get("Content-Length") or 0)))
+        except Exception as e:
+            self.send_json({"error": f"{e}"}, 400)
+
     def route(self, path, b):
+        if path.startswith("/api/posting/"):  # the owner's own scheduler (posting.py): off until they save a key and switch it on
+            return posting_route(path, b)
         if path.startswith("/api/desk/"):  # the owner's task bar and standing advice (ownerdesk.py): notes and advice only, never a switch
             import ownerdesk
 
