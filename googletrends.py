@@ -19,11 +19,12 @@ from pathlib import Path
 
 import requests
 
+import audience
 import config
 
 FEED = "https://trends.google.com/trending/rss"
 DIR = config.ROOT / "data" / "trends" / "google"
-GEOS = ("US", "GB", "IE", "DE", "FR", "ES", "IT", "NL")  # the owner's markets: the US, the UK and Europe
+GEOS = tuple(audience.load()["trend_regions"])  # the owner's markets (config/audience.json)
 HT = "{https://trends.google.com/trending/rss}"
 UA = {"User-Agent": "StoryStudio/1.0 (trend lookup)"}
 

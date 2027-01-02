@@ -5,6 +5,7 @@ works of 1930 and before; Duke's Public Domain Day list), with the file's own li
 soundtrack, any restoration music and any colour restoration are not used (use the black and white picture file). Each line shows a stretch of the film from a start time the
 spec names, fitted into 1080x1920 on a blurred copy of the same picture. Nothing is flipped, recoloured or otherwise altered to avoid a match: this is a rights-checked
 source, not a disguised one. A film from YouTube, or newer than 1930, is refused. The result is a held draft; only the owner releases it."""
+import datetime as dt
 import json
 import shutil
 import subprocess
@@ -13,23 +14,28 @@ from urllib.parse import urlparse
 
 import config
 import numbershort
+import pdfilms
 import records
 
-LAST_US_PD_YEAR = 1930
+LAST_US_PD_YEAR = pdfilms.pd_cutoff_year()  # a work enters the US public domain 96 years after it came out: one more year each January
 HOSTS = ("commons.wikimedia.org", "upload.wikimedia.org", "archive.org")
 FORBIDDEN = ("video", "clips", "footage", "source_video", "youtube_url", "download", "face", "person")
-MAX_WORDS = 80
+LIMITS = {"short": {"lines": (5, 9), "words": 80, "size": (1080, 1920)}, "long": {"lines": (12, 40), "words": 700, "size": (1920, 1080)}}  # a spec's own `shape`; a Short when it says nothing
 
 
 def validate(spec: dict) -> tuple[list[str], list[str]]:
     errors, warns = [], []
+    shape = spec.get("shape", "short")
+    if shape not in LIMITS:
+        return [f"shape must be one of {', '.join(LIMITS)}"], warns
+    limit = LIMITS[shape]
     for k in spec:
         if k.lower() in FORBIDDEN:
             errors.append(f"'{k}': the film goes in 'film', and only a rights-checked public-domain film")
     film = spec.get("film") or {}
     year = film.get("year")
     if not isinstance(year, int) or year > LAST_US_PD_YEAR:
-        errors.append(f"the film must be from {LAST_US_PD_YEAR} or earlier (the US public domain in 2026); got {year!r}")
+        errors.append(f"the film must be from {LAST_US_PD_YEAR} or earlier (the US public domain this year); got {year!r}")
     page = film.get("source_page") or ""
     host = (urlparse(page).hostname or "").lower()
     if not page.startswith("https://") or not any(host == h or host.endswith("." + h) for h in HOSTS):
@@ -40,13 +46,14 @@ def validate(spec: dict) -> tuple[list[str], list[str]]:
         errors.append("film.file: the local file of the picture (black and white, no restoration music)")
     if not isinstance(film.get("director_death_year"), int):
         warns.append("the director's death year is not recorded: copyright outside the US (often life plus 70 years) was not checked")
-    elif 2026 - film["director_death_year"] < 71:
+    elif dt.date.today().year - film["director_death_year"] < 71:
         errors.append("the director died less than 71 years ago: the film may still be in copyright outside the US")
     lines = spec.get("lines") or []
-    if not 5 <= len(lines) <= 9:
-        errors.append(f"a film Short has 5 to 9 lines, this has {len(lines)}")
-    if sum(len((l.get("text") or "").split()) for l in lines) > MAX_WORDS:
-        errors.append(f"too many words for one Short (limit {MAX_WORDS})")
+    low, high = limit["lines"]
+    if not low <= len(lines) <= high:
+        errors.append(f"a film {shape} has {low} to {high} lines, this has {len(lines)}")
+    if sum(len((l.get("text") or "").split()) for l in lines) > limit["words"]:
+        errors.append(f"too many words for one {shape} (limit {limit['words']})")
     if not spec.get("title") or len(spec["title"]) > numbershort.MAX_TITLE:
         errors.append(f"the title must be 1 to {numbershort.MAX_TITLE} characters")
     for i, l in enumerate(lines):
@@ -77,7 +84,7 @@ def film_clip(src: Path, start: float, seconds: float, out: Path, size=(1080, 19
 
     w, h = size
     graph = (f"[0:v]split[a][b];[a]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},boxblur=30:5,eq=brightness=-0.18[bg];"
-             f"[b]scale={w}:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps={config.FPS},setsar=1,tpad=stop_mode=clone:stop_duration={seconds:.2f}")
+             f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps={config.FPS},setsar=1,tpad=stop_mode=clone:stop_duration={seconds:.2f}")
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", str(src), "-filter_complex", graph, "-an", "-t", f"{seconds:.3f}", *render._venc("20", "veryfast"), str(out)], check=True)
     return out
@@ -99,6 +106,8 @@ def build(spec: dict, out_root: Path | None = None, replace: bool = False) -> Pa
     late = [i for i, l in enumerate(spec["lines"]) if "start" in l and l["start"] >= length]
     if late:
         raise ValueError(f"lines {late} start after the film ends ({length:.0f} s)")
+    shape = spec.get("shape", "short")
+    size = LIMITS[shape]["size"]
     folder = (out_root or config.OUT) / (spec.get("slug") or numbershort.slug_of(spec["title"]))
     if folder.exists():
         try:
@@ -115,24 +124,26 @@ def build(spec: dict, out_root: Path | None = None, replace: bool = False) -> Pa
     say = spec.get("say") or {}
     with numbershort.respelled(say):
         narration, ass, durations = tts.narrate(lines, work, editprofile.short_pause(prof), prof["motion"], prof["caption_pos"], style=spec.get("voice_style", "energetic"))
+    if shape == "long":
+        ass.write_text(subtitles.to_ass(subtitles.build_cues(subtitles.load_words(work / "words.json")), size, prof["caption_pos"]))
     ass.write_text(numbershort.restore_spelling(ass.read_text(), say))
     clips = []
     for i, l in enumerate(spec["lines"]):
         if "card" in l:
             p = folder / f"card{i}.png"
-            numbershort.draw_card(l["card"]).save(p)
+            numbershort.draw_card(l["card"], size).save(p)
             clips.append(p)
         else:
-            clips.append(film_clip(src, l["start"], durations[i] + 0.3, folder / "anim" / f"clip{i:02d}.mp4"))  # a clip in a folder called anim plays once, never looped (render.py)
-    render.render(clips, durations, narration, ass, work, folder / "video.mp4", loudness=editprofile.lufs_for({}, prof), shots=False, crossfade=0.0, grain=False)
+            clips.append(film_clip(src, l["start"], durations[i] + 0.3, folder / "anim" / f"clip{i:02d}.mp4", size=size))  # a clip in a folder called anim plays once, never looped (render.py)
+    render.render(clips, durations, narration, ass, work, folder / "video.mp4", size=size, loudness=editprofile.lufs_for({}, prof), shots=False, crossfade=0.0, grain=False)
     words = subtitles.load_words(work / "words.json")
     shutil.copy(work / "words.json", folder / "words.json")
     subtitles.write_files(folder, subtitles.with_punctuation(words, lines))
     film = spec["film"]
     credit = f"Film: {film['title']} ({film['year']}), {film.get('director', '')}, public domain ({film['pd_basis']}); file page: {film['source_page']}"
     meta = {
-        "title": spec["title"], "format": "short", "kind": "film", "built_by": "filmshort", "voice_style": spec.get("voice_style", "energetic"), "hold": True,
-        "hold_reason": "a film Short built by filmshort.py: the owner watches it and releases it", "lines": [{"text": t, "visual": ""} for t in lines],
+        "title": spec["title"], "format": "short" if shape == "short" else "doc", "kind": "film", "built_by": "filmshort", "voice_style": spec.get("voice_style", "energetic"), "hold": True,
+        "hold_reason": f"a film {shape} built by filmshort.py: the owner watches it and releases it", "lines": [{"text": t, "visual": ""} for t in lines],
         "description": (spec.get("description") or "").rstrip() + "\n\n" + credit + "\nScript and voice: ours (synthetic voice). The film's own soundtrack is not used.\n\nSources:\n" + "\n".join(f"- {s['title']}: {s['url']}" for s in spec["sources"]),
         "tags": spec.get("tags", []), "sources": spec["sources"], "credits": [credit], "film": {k: v for k, v in film.items() if k != "file"}, "film_seconds": round(length, 1),
         "limits": spec.get("limits", []), "warnings": warns, "durations": [round(x, 2) for x in durations],

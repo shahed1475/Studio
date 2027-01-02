@@ -4,6 +4,7 @@ import re
 
 import requests
 
+import audience
 import config
 import llm
 
@@ -54,7 +55,7 @@ def _review_chat(prompt: str, avoid=None) -> dict:
 def ideas(n: int = 10) -> list[str]:
     nc = config.niche()
     data = _chat(
-        f"You plan YouTube Shorts for a US audience.\nNiche: {nc['name']}\nAudience: {nc['audience']}\n"
+        f"You plan YouTube Shorts.\nViewers: {audience.for_writer()}\nNiche: {nc['name']}\nAudience: {nc['audience']}\n"
         f"Angle: {nc['channel_angle']}\n\nGive {n} specific, different story topics: "
         + ("public-domain folk tales, fables and legends from around the world, or well-documented historical events and mysteries that have a surprising twist. "
            if config._owner_niche() else "well-documented subjects of this niche that each have an encyclopedia article, each with a surprising or little-known angle. ")
@@ -89,7 +90,7 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
     case = case_rules(topic)
     src += f"- {case}\n" if case else ""  # a real case or unsolved crime: documented facts, attribution, nothing graphic, no accusation
     return (
-        f"Write a YouTube Short script for a US audience.\nTopic: {topic}\nNiche: {nc['name']}\n"
+        f"Write a YouTube Short script.\nViewers: {audience.for_writer()}\nTopic: {topic}\nNiche: {nc['name']}\n"
         f"Style: {nc['style']}\n\nRules:\n"
         f"- Tell it as a short story in 10 to 12 lines of 8 to 12 words each, {lo_words} to {hi_words} words in total, never more (it must run under a minute: competitor Shorts that reached 20,000 views ran 51 seconds at the median).\n"
         "- Story arc: a hook that raises a question, the setting, rising tension, the twist or turning point, then the payoff.\n"
@@ -100,7 +101,7 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
         "- Use only stories whose source is public domain (old folk tales, myths, fables, pre-1930 works) or real history.\n"
         "- Only state facts you are sure are true. No invented statistics, prices or quotes. Name who says each disputed claim and when ('Herodotus wrote', 'Kaper argued in 2015'): never present a legend or one scholar's theory as settled fact, and never in the hook (ask it as a question or say 'supposedly').\n"
         "- Where SOURCES say who told the story or how we know it, use that as a curiosity line: how we know it is part of the answer.\n"
-        "- Write for the ear, as a lively storyteller who has just found something astonishing: plain American English, short punchy sentences, one idea per line, rhythm that builds; no emojis, no hashtags in narration.\n"
+        "- Write for the ear, as a lively storyteller who has just found something astonishing: plain spoken English, short punchy sentences, one idea per line, rhythm that builds; no emojis, no hashtags in narration.\n"
         "- The payoff is the line before the last and it is the strongest specific finding in SOURCES that answers line 1: the newest or best-supported explanation, with who said it and when. Never a vague 'experts doubt it' or 'it remains a mystery'. Only if SOURCES truly give no answer, say exactly what each side claims. Never end on a new question.\n"
         "- The last line is a short invitation to subscribe to the channel for the next story. Say 'subscribe': YouTube has subscribers, not followers, so never 'follow'.\n"
         "- For every line give 'visual': 2 to 3 words to search for a picture of (e.g. 'Knossos palace'); name the real place, person or object.\n"
@@ -386,7 +387,7 @@ def strip_labels(lines: list[dict], chapters: list[dict]) -> tuple[list[dict], l
 def country_ideas(country: str, signals: list[str], n: int = 4) -> list[str]:
     seen = "\n".join(f"- {s}" for s in signals) or "(no live data)"
     data = _chat(
-        f"You plan original YouTube story videos for a US audience.\nCountry to draw from: {country}\n"
+        f"You plan original YouTube story videos.\nViewers: {audience.for_writer()}\nCountry to draw from: {country}\n"
         f"Popular recent video titles there (for theme signals only; never copy them):\n{seen}\n\n"
         f"Suggest {n} different story topics from {country}: public-domain folk tales and legends, or "
         "well-documented history and mysteries with a surprising twist. Not modern copyrighted stories. "
@@ -819,7 +820,7 @@ def doc_script(topic: str, facts: str | None = None, grounded: str | None = None
         print(f"  resuming the saved draft ({len(lines)} lines, check {draft['uses']} of {MAX_DRAFT_USES})")
     else:
         outline = _script_chat(
-            f"Plan a {DOC_MINUTES[0]:g} to {DOC_MINUTES[1]:g} minute YouTube documentary for a US audience.\nTopic: {topic}\nChannel: {nc['name']}\n"
+            f"Plan a {DOC_MINUTES[0]:g} to {DOC_MINUTES[1]:g} minute YouTube documentary.\nViewers: {audience.for_writer()}\nTopic: {topic}\nChannel: {nc['name']}\n"
             f"Style: {nc['style']}\n{rules}\n\nGive {n_chapters} chapters in story order. {DOC_STRUCTURE}"
             "The first sentence is the strangest fact or the central question. Use only what the sources support. "
             "End on the story: no thanks, no subscribe line. "

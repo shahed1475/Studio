@@ -4,6 +4,7 @@
 Stdlib only. Binds to localhost; POSTs must come from the dashboard page itself.
 """
 import alerts
+import audience
 import json
 import os
 import re
@@ -33,8 +34,8 @@ SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googlea
 JOBS: dict[str, dict] = {}
 JOB_LOCK = threading.Lock()
 YT_STATE = {"connecting": False, "error": ""}
-AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot"}  # jobs that spend the user's AI key
-ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch", "voice"}
+AI_JOBS = {"make", "doc", "batch", "ideas", "research", "review", "seo", "newsvideo", "agent", "channels", "trends", "redo", "autopilot", "stage", "film"}  # jobs that spend the user's AI key
+ALLOWED_JOBS = {"branding", "channels", "trends", "demand", "comments", "subtitles", "newsvideo", "review", "autopilot", "agent", "newswatch", "seo", "thumbs", "ideas", "research", "make", "doc", "batch", "redo", "approve", "export", "fetch", "voice", "stage", "film"}
 
 
 # ---------- settings ----------
@@ -484,7 +485,7 @@ def autopilot_view() -> dict:
         if d.get("publish_at"):
             when = dt.datetime.fromisoformat(d["publish_at"].replace("Z", "+00:00"))
             scheduled.append({**base, "publish_at": d["publish_at"], "uploaded": bool(d.get("video_id")), "final_check": ("passed" if (d.get("prelaunch") or {}).get("ok") else "failed" if d.get("prelaunch") else "pending"),
-                              "bd": scheduler.fmt_local(when, "Asia/Dhaka"), "us": scheduler.fmt_local(when, "America/New_York")})
+                              "bd": scheduler.fmt_local(when, "Asia/Dhaka"), "us": scheduler.fmt_local(when, audience.zone()), "viewers": audience.clocks(when)})
     scheduled.sort(key=lambda x: x["publish_at"])
     return {"scheduled": scheduled, "needs_you": needs, "repairing": repairing}
 
@@ -493,6 +494,8 @@ def autopilot_view() -> dict:
 def start_job(cmd: str, args: list[str]) -> str:
     if cmd not in ALLOWED_JOBS:
         raise ValueError("unknown job")
+    if cmd == "film" and args[:1] != ["explain"] or cmd == "stage" and (args[:1] + [""])[0] not in ("ugc", "cartoon", "film"):
+        raise ValueError("unknown job")  # from the browser: a film explained, or a 3D film from an idea; never a file name
     if any(j["status"] == "running" for j in JOBS.values()):
         raise RuntimeError("another job is still running")
     import autopilot

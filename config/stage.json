@@ -1,0 +1,52 @@
+{
+ "_doc": "What stage.py reads to turn a screenplay into an acted 3D film: the words that choose a place, a time, a pose and a look, each character's voice, and the music of each mood. Colours are linear red, green, blue from 0 to 1.",
+ "places": [
+  {"set": "lamp_room", "words": ["lamp room", "lantern room", "top of the lighthouse", "inside the lighthouse"]},
+  {"set": "lighthouse", "words": ["lighthouse"]},
+  {"set": "boat", "words": ["boat", "at sea", "open sea", "ocean", "ship", "raft"]},
+  {"set": "street", "words": ["street", "city", "town", "shop", "market", "sidewalk", "pavement", "alley"]},
+  {"set": "room", "words": ["home", "office", "desk", "room", "kitchen", "bedroom", "apartment", "house", "studio", "bathroom", "living"]},
+  {"set": "outdoors", "words": ["forest", "park", "garden", "field", "hill", "woods", "farm", "village", "road", "mountain", "meadow"]}
+ ],
+ "default_place": "outdoors",
+ "times": {"night": ["night", "midnight"], "dawn": ["dawn", "sunrise", "early morning"], "evening": ["evening", "sunset", "dusk", "golden hour"]},
+ "rain": ["rain", "storm", "stormy", "downpour"],
+ "lamp_on": ["lamp on", "warm lamp", "lamp light", "lamplight", "lit lamp", "switches the lamp on"],
+ "poses": [
+  ["rub_eyes", "rubs? (?:her|his|their|its)? ?eyes|wipes"], ["cheer", "cheer|both (?:hands|arms) up|celebrat|jump|throws (?:her|his|their) arms"], ["wave", "\\bwav(?:e|es|ing)\\b"],
+  ["point_down", "points? down|link below|below"], ["point_up", "points? (?:up|at|to)|raises? a (?:hand|finger)|looks? up"], ["shrug", "shrug|palms up"],
+  ["think", "think|chin|wonder|scratch|considers"], ["offer", "offers?|holds? (?:it |them )?out|hands? over|gives|both hands"], ["heart", "heart|chest|hugs?|clasps?"],
+  ["side", "lamp|dimmer|switch|turns? the|slides?|reach|touch|press|lever|taps"], ["hold", "holds?|shows?|lifts?|phone|product|tilts?"], ["open", "spreads?|opens?|gestures|explains|hands"]
+ ],
+ "skin": {"pale": [0.84, 0.56, 0.43], "fair": [0.80, 0.50, 0.36], "light": [0.80, 0.50, 0.36], "olive": [0.62, 0.38, 0.22], "tan": [0.60, 0.35, 0.20], "brown skin": [0.36, 0.18, 0.09], "dark skin": [0.20, 0.09, 0.045], "black woman": [0.20, 0.09, 0.045], "black man": [0.20, 0.09, 0.045]},
+ "default_skin": [[0.80, 0.50, 0.36], [0.55, 0.30, 0.17], [0.34, 0.17, 0.085], [0.66, 0.40, 0.25]],
+ "hair": {"blond": [0.62, 0.40, 0.14], "blonde": [0.62, 0.40, 0.14], "red": [0.38, 0.09, 0.03], "ginger": [0.45, 0.13, 0.03], "auburn": [0.25, 0.07, 0.03], "grey": [0.42, 0.42, 0.44], "gray": [0.42, 0.42, 0.44], "white": [0.75, 0.75, 0.76], "silver": [0.55, 0.56, 0.60], "black": [0.012, 0.010, 0.012], "dark": [0.045, 0.022, 0.014], "brown": [0.14, 0.06, 0.028]},
+ "default_hair": [0.09, 0.04, 0.02],
+ "hair_styles": {"curly": "curly", "curls": "curly", "afro": "curly", "bun": "bun", "bob": "bob", "long": "long", "shoulder-length": "long", "bald": "bald", "ponytail": "long", "short": "short"},
+ "colours": {"sage": [0.33, 0.43, 0.31], "green": [0.10, 0.36, 0.16], "teal": [0.05, 0.36, 0.40], "blue": [0.08, 0.20, 0.52], "navy": [0.03, 0.06, 0.18], "yellow": [0.92, 0.58, 0.04], "orange": [0.90, 0.30, 0.05], "red": [0.62, 0.05, 0.04], "pink": [0.85, 0.35, 0.45], "purple": [0.30, 0.12, 0.45], "white": [0.84, 0.83, 0.80], "cream": [0.82, 0.74, 0.58], "beige": [0.62, 0.50, 0.36], "grey": [0.32, 0.33, 0.35], "gray": [0.32, 0.33, 0.35], "black": [0.03, 0.03, 0.035], "brown": [0.25, 0.13, 0.06], "copper": [0.62, 0.25, 0.10], "rust": [0.48, 0.16, 0.06]},
+ "clothes": ["sweater", "jumper", "hoodie", "shirt", "t-shirt", "tee", "jacket", "coat", "raincoat", "dress", "top", "blouse", "body", "shell", "paint", "painted", "metal"],
+ "default_top": [0.16, 0.30, 0.46],
+ "voices": [
+  {"words": ["robot", "android", "machine"], "voice": "am_puck", "edge": "en-US-BrianMultilingualNeural", "speed": 0.95, "pitch": 1.12, "effect": "robot"},
+  {"words": ["child", "girl", "little girl", "kid"], "voice": "af_bella", "edge": "en-US-AnaNeural", "speed": 0.95, "pitch": 1.14},
+  {"words": ["boy"], "voice": "af_nova", "edge": "en-US-AnaNeural", "speed": 0.95, "pitch": 1.10},
+  {"words": ["old man", "grandfather", "elderly man"], "voice": "bm_george", "edge": "en-GB-ThomasNeural", "speed": 0.92, "pitch": 0.95},
+  {"words": ["old woman", "grandmother", "elderly woman"], "voice": "bf_emma", "edge": "en-GB-SoniaNeural", "speed": 0.92, "pitch": 0.96},
+  {"words": ["british woman", "british female", "english woman"], "voice": "bf_emma", "edge": "en-GB-SoniaNeural", "speed": 1.0, "pitch": 1.0},
+  {"words": ["british", "english accent", "uk accent"], "voice": "bm_george", "edge": "en-GB-RyanNeural", "speed": 1.0, "pitch": 1.0},
+  {"words": ["woman", "female", "alto", "soprano", "she"], "voice": "af_heart", "edge": "en-US-AvaMultilingualNeural", "speed": 1.05, "pitch": 1.0},
+  {"words": ["narrator"], "voice": "bm_george", "edge": "en-GB-RyanNeural", "speed": 0.95, "pitch": 1.0}
+ ],
+ "default_voice": {"voice": "am_michael", "edge": "en-US-AndrewMultilingualNeural", "speed": 1.05, "pitch": 1.0},
+ "deliveries": {"fast": 1.15, "slow": 0.86, "soft": 0.94, "whisper": 0.92, "shout": 1.06},
+ "loudness": {"whisper": 0.6, "soft": 0.8, "loud": 1.15, "shout": 1.25},
+ "moods": {"cold_open": "wonder", "want": "gentle", "obstacle": "tense", "escalation": "tense", "low_point": "sad", "turn": "hope", "payoff": "hope", "button": "gentle", "hook": "light", "problem": "light", "solution": "light", "proof": "light", "cta": "light", "opening_image": "wonder", "setup": "gentle", "inciting_incident": "tense", "rising_action": "tense", "midpoint": "gentle", "crisis": "sad", "climax": "hope", "resolution": "gentle"},
+ "music": {
+  "wonder": {"bpm": 66, "chords": [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]], "pad": 0.9, "bass": 0.7, "keys": 0.5, "steps": 8, "density": 0.55},
+  "gentle": {"bpm": 76, "chords": [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], "pad": 0.5, "bass": 0.4, "keys": 0.8, "steps": 8, "density": 0.8},
+  "tense": {"bpm": 84, "chords": [[57, 60, 64], [57, 60, 65], [56, 59, 64], [57, 60, 64]], "pad": 0.8, "bass": 0.8, "pulse": 0.55},
+  "sad": {"bpm": 58, "chords": [[57, 60, 64], [53, 57, 60]], "pad": 0.7, "bass": 0.4, "keys": 0.6, "steps": 4, "density": 0.8},
+  "hope": {"bpm": 80, "chords": [[53, 57, 60], [55, 59, 62], [60, 64, 67], [57, 60, 64]], "pad": 1.0, "bass": 0.9, "keys": 0.9, "steps": 8, "density": 0.95, "bright": 0.55},
+  "light": {"bpm": 104, "chords": [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], "bass": 0.35, "keys": 0.8, "steps": 8, "density": 0.75, "bright": 0.5}
+ }
+}

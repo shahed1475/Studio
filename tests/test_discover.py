@@ -1,3 +1,4 @@
+import audience
 import discover
 
 
@@ -21,7 +22,7 @@ class FakeYT:
         class S:
             def list(self, **kw):
                 outer.searches += 1
-                assert kw["type"] == "channel" and kw["regionCode"] == "US"
+                assert kw["type"] == "channel" and kw["regionCode"] in audience.load()["search_regions"]
                 return Req({"items": [{"id": {"channelId": i}} for i in outer.hits]})
 
         return S()

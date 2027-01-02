@@ -6,6 +6,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import audience
 import config
 import kinds
 import lessons
@@ -154,7 +155,7 @@ def competitors(core: str, yt=None, now: float | None = None, directory: Path | 
         import trendwatch
 
         yt = yt or trendwatch._service()
-        res = yt.search().list(q=core, part="id", type="video", maxResults=10, order="relevance", regionCode="US", relevanceLanguage="en").execute()
+        res = yt.search().list(q=core, part="id", type="video", maxResults=10, order="relevance", regionCode=audience.region(), relevanceLanguage="en").execute()
         ids = [i["id"]["videoId"] for i in res.get("items", [])]
         vids = yt.videos().list(part="snippet,statistics,contentDetails", id=",".join(ids)).execute().get("items", []) if ids else []
         subs = _channel_sizes(yt, [v["snippet"].get("channelId") for v in vids])

@@ -2,27 +2,15 @@
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import audience
+
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-SLOTS_DEFAULT = [  # America/New_York: evening, weekend morning, weekday afternoon
-    {"day": "fri", "time": "18:00"},
-    {"day": "sun", "time": "10:00"},
-    {"day": "thu", "time": "15:00"},
-]
-
-
-SHORT_SLOTS_DEFAULT = [  # America/New_York: one a day, midday on weekdays, Friday late afternoon, weekend early afternoon
-    {"day": "mon", "time": "12:30"},
-    {"day": "tue", "time": "12:30"},
-    {"day": "wed", "time": "12:30"},
-    {"day": "thu", "time": "12:30"},
-    {"day": "fri", "time": "16:00"},
-    {"day": "sat", "time": "13:00"},
-    {"day": "sun", "time": "13:00"},
-]
+SLOTS_DEFAULT = audience.load()["slots"]  # times and their sources: config/audience.json
+SHORT_SLOTS_DEFAULT = audience.load()["short_slots"]
 
 
 def next_slot(now: datetime, slots: list[dict], taken: list[datetime], min_lead_hours: float = 24,
-              tz: str = "America/New_York") -> datetime:
+              tz: str = audience.zone()) -> datetime:
     """Earliest slot at least min_lead_hours away and not within 6 h of an already-taken time."""
     zone = ZoneInfo(tz)
     earliest = now + timedelta(hours=min_lead_hours)
