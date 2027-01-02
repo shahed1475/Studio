@@ -80,6 +80,17 @@ def short_word_range(lines: int = 11, pause: float | None = None) -> tuple[int, 
     return max(70, hi - 20), max(90, hi)
 
 
+def _endings_note(fmt: str) -> str:
+    """The last lines of the newest videos, for the writer to stay away from; empty when there are none or they cannot be read."""
+    try:
+        import clipper
+
+        used = clipper.recent_endings(fmt=fmt)[:5]
+    except Exception:
+        used = []
+    return f"Endings already used, never write one like these: {json.dumps(used, ensure_ascii=False)}. " if used else ""
+
+
 def short_prompt(topic: str, grounded: str | None = None) -> str:
     """The Short script prompt, one place for production and the writer bench (writerbench.py)."""
     nc = config.niche()
@@ -104,7 +115,8 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
         "- Where SOURCES say who told the story or how we know it, use that as a curiosity line: how we know it is part of the answer.\n"
         "- Write for the ear, as a lively storyteller who has just found something astonishing: plain spoken English, short punchy sentences, one idea per line, rhythm that builds; no emojis, no hashtags in narration.\n"
         "- The payoff is the line before the last and it is the strongest specific finding in SOURCES that answers line 1: the newest or best-supported explanation, with who said it and when. Never a vague 'experts doubt it' or 'it remains a mystery'. Only if SOURCES truly give no answer, say exactly what each side claims. Never end on a new question.\n"
-        "- The last line is a short invitation to subscribe to the channel for the next story. Say 'subscribe': YouTube has subscribers, not followers, so never 'follow'.\n"
+        "- Feeling: let the viewer feel what it was like for the people in it (fear, wonder, loss, relief) through what SOURCES say they saw, did or lost. Never claim a feeling nobody recorded.\n"
+        "- The last line is a short invitation to subscribe, 8 to 14 words, that could end only this story: name something from it and the feeling it leaves. Never a bare 'Subscribe for the next story'. Say 'subscribe': YouTube has subscribers, not followers, so never 'follow'.\n"
         "- For every line give 'visual': 2 to 3 words to search for a picture of (e.g. 'Knossos palace'); name the real place, person or object.\n"
         f"{knowledge.brief('shorts')}\n"
         f"{src}\n"
@@ -116,7 +128,8 @@ def short_prompt(topic: str, grounded: str | None = None) -> str:
 
 def script(topic: str, grounded: str | None = None, note: str = "") -> dict:
     """`note` is what went wrong with the last try (run._cmd_make): free writers undershoot the word budget by about 15 percent and a retry that repeats the same prompt repeats the mistake."""
-    base = short_prompt(topic, grounded) + (f"\n{note}\n" if note else "")
+    used = _endings_note("short")
+    base = short_prompt(topic, grounded) + (f"\n{used}\n" if used else "") + (f"\n{note}\n" if note else "")
     llm.begin_script()
     FACTCHECK.clear()
     data = _script_chat(base)
@@ -131,6 +144,9 @@ def script(topic: str, grounded: str | None = None, note: str = "") -> dict:
     if len(lines) < 9 or words < 85:
         raise ValueError(f"script too thin ({len(lines)} lines, {words} words)")
     lines, _ = subscribe_invitation(lines)
+    import clipper
+
+    lines, _ = clipper.own_ending(lines, topic)
     return {
         "topic": topic, "grounded": bool(grounded), "script_model": _writer_model(), "script_writers": llm.writers(), "script_factcheck": factchecks() or None,
         "anchors": [str(a).strip() for a in data.get("anchors", []) if str(a).strip()][:5],
@@ -761,6 +777,10 @@ REHOOK_RULE = ("Keep the listener asking: at least one line in every five raises
                "'until' (a surprise, a doubt, a choice). ")
 
 
+ENDING_RULE = ("This is the last chapter. Its very last line is the film's own ending: return to one person, place or object from the opening and say in one plain, quiet sentence "
+               "what became of it or why it still matters, so the listener feels it. Use only what the film has already told; no summary, no advice, no stock phrase. ")
+
+
 def hook_fix(lines: list[dict], chapters: list[dict], topic: str, title: str, rules: str, style: str, chat=None) -> tuple[list[dict], list[dict]]:
     """23 Nov 2026: the Maximilian film opened on a birth date and held no question in 89 lines (reviewer warning hook_question). When neither of the
     first two lines asks a question, the writer is asked once for one opening question line, which goes BEFORE the film's first line (nothing written is
@@ -841,7 +861,7 @@ def doc_script(topic: str, facts: str | None = None, grounded: str | None = None
                     f"Style: {nc['style']}\n{rules}\n\n",  # the same for every chapter, source article included: sent once as a cache block
                     f"Story so far: {told or '(nothing yet, this is the opening)'}\n\n"
                     f"Write chapter {n}: '{ch.get('title', '')}' - {ch.get('summary', '')}\n"
-                    + (HOOK_RULE if n == 1 else "") + REHOOK_RULE +
+                    + (HOOK_RULE if n == 1 else "") + REHOOK_RULE + (ENDING_RULE + _endings_note("doc") if n == len(outline["chapters"][:n_chapters]) else "") +
                     f"Write {n_lines} narration lines of {line_words(n_chapters, n_lines)[0]} to {line_words(n_chapters, n_lines)[1]} words each. Do not repeat earlier chapters: a name, date or event already told in the story so far is never told again, "
                     "and an opening only teases its payoff in one line, saving the details for the chapter where they belong. "
                     "Never write chapter numbers, headings or phrases like 'this chapter' in a line: every line is story the listener hears. "

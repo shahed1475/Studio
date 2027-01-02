@@ -831,6 +831,25 @@ def _log(msg: str) -> None:
         f.write(f"{dt.datetime.now().isoformat(timespec='seconds')} {msg}\n")
 
 
+MAKES = {"make": ("a documentary", "doc"), "make_short": ("a Short", "short"), "make_clip": ("a clip", None), "make_news": ("a news video", None)}
+
+
+def _tell_make_failed(do: str, e: BaseException, now: dt.datetime) -> None:
+    """A video that could not be made is said in the activity feed, once a day for the same reason: until 2 Jan 2027 it was only a line in data/autopilot.log, and the
+    dashboard showed a chosen topic, no video and no error."""
+    import agentlog
+    import topicqueue
+
+    what, fmt = MAKES[do]
+    why = str(e).strip() or type(e).__name__
+    topic = topicqueue.working_on(fmt) if fmt else None
+    waiting = "waits for a free judge" in why
+    line = agentlog.record("info" if waiting else "error", f"{'Waiting to finish' if waiting else 'Could not make'} {what}{': ' + topic[:70] if topic else ''}",
+                           why[:400] + ("" if waiting or not topic else ". The topic is tried once more later, then dropped."), now=now)
+    if agentlog._repeat_of(line, now) is None:
+        agentlog.event(line["kind"], line["title"], line["detail"], now=now)
+
+
 def tick(now: dt.datetime | None = None) -> dict:
     now = now or dt.datetime.now(dt.timezone.utc)
     lock = open(LOCK_FILE, "w")
@@ -865,6 +884,8 @@ def tick(now: dt.datetime | None = None) -> dict:
                 except (Exception, SystemExit) as e:  # one failing step must not stop the rest
                     errors.append(f"{a['do']} {a['slug'] or ''}: {e}".strip())
                     _log(f"FAIL {errors[-1]}")
+                    if a["do"] in MAKES:
+                        _tell_make_failed(a["do"], e, now)
                     if a["do"] in ("fix", "polish"):
                         worked.add(a["slug"])
                     if a["slug"] and counts_as_failure(e):

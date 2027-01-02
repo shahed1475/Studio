@@ -27,6 +27,10 @@ CREDIT_STILL = "3D scene rendered in Blender by the studio (drawn by code (origi
 CREDIT_GLOBE = "3D globe rendered in Blender by the studio; Earth picture: NASA Blue Marble (NASA Earth Observatory), public domain"
 
 
+# a line that tells an event is not a map: the Mothman Short showed a turning globe while the narration told of the Silver Bridge collapse (2 Jan 2027)
+EVENT = re.compile(r"\b(collaps\w*|explo(?:ded|sion)|burn(?:ed|t)|fire|sank|sunk|wreck\w*|crash\w*|fell|died|deaths?|killed|murder\w*|battle|attack\w*|flood\w*|earthquake|vanished|disappeared|screamed|screeched)\b", re.I)
+
+
 def match(line: dict) -> str | None:
     """The environment template whose words this line names, or None."""
     text = f" {line.get('text', '')} {line.get('visual', '')} ".lower()
@@ -119,14 +123,14 @@ def plan(data: dict, fmt: str = "doc", coords: tuple[float, float] | None = None
         label = re.sub(r"\s*\(.*?\)", "", source_title(data)).strip()[:30]
         names = [n.lower() for n in [label, *(data.get("anchors") or [])] if n and len(n) >= 4]
         first_third = max(hook + 1, len(lines) // 3)
-        named = [i for i in range(hook, first_third) if any(n in lines[i].get("text", "").lower() for n in names)]
+        named = [i for i in range(hook, first_third) if any(n in lines[i].get("text", "").lower() for n in names) and not EVENT.search(lines[i].get("text", ""))]
         second = int(chapters[1]["start_line"]) if len(chapters) > 1 else hook
         line = named[0] if named else max(hook, min(second, len(lines) - 1))
         out.append({"line": line, "kind": "globe", "scene": "globe", "params": {"lat": round(coords[0], 4), "lon": round(coords[1], 4), "label": label}})
     elif len(lines) > hook:  # otherwise only a line that names a place gets that place's globe (20 Nov 2026: the second source of "Seven Sleepers" is the cave near Amman,
         best = None          # while the legend itself is told at Ephesus: a Jordan pin on an Ephesus line would contradict the narration)
         for name, c in place_candidates(data):
-            hit = next((i for i in range(hook, len(lines)) if re.search(rf"(?<![\w-]){re.escape(name.lower())}(?![\w-])", lines[i].get("text", "").lower())), None)
+            hit = next((i for i in range(hook, len(lines)) if not EVENT.search(lines[i].get("text", "")) and re.search(rf"(?<![\w-]){re.escape(name.lower())}(?![\w-])", lines[i].get("text", "").lower())), None)
             if hit is not None and (best is None or hit < best[0]):
                 best = (hit, name, c)
         if best:
