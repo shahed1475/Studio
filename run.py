@@ -1395,10 +1395,21 @@ def main() -> None:
                 print(f"Draft ready, waiting for you: {filmexplain.explain(a[2], 'long' if '--long' in a else 'short', '--replace' in a)}")
             except (pdfilms.NotFree, filmexplain.NoFacts, ValueError, FileExistsError) as e:
                 raise SystemExit(f"Not made: {e}") from None
+        elif a[1] == "mix":  # a film explained with the owner's own clips (clipexplain.py, myclips.py)
+            import clipexplain
+            import filmexplain
+
+            rest = [x for x in a[2:] if not x.startswith("--")]
+            if len(rest) < 3 or not rest[1].isdigit():
+                raise SystemExit('film mix "FILM NAME" YEAR SET [SET...] [--long]')
+            try:
+                print(f"Draft ready, waiting for you: {clipexplain.explain(rest[0], int(rest[1]), rest[2:], 'long' if '--long' in a else 'short', '--replace' in a)}")
+            except (filmexplain.NoFacts, ValueError, FileExistsError) as e:
+                raise SystemExit(f"Not made: {e}") from None
         elif a[1] == "export":
             print(f"Ready to post: {pdfilms.approve_and_export(a[2])}")
         else:
-            raise SystemExit("film search WORDS | film make IDENTIFIER | film explain IDENTIFIER [--long] | film export FOLDER")
+            raise SystemExit("film search WORDS | film make IDENTIFIER | film explain IDENTIFIER [--long] | film mix \"FILM NAME\" YEAR SET [--long] | film export FOLDER")
     elif a[0] == "profiles":  # the channels this studio makes videos for (config/channels/*.json) and where each one posts
         import channelconfig
 

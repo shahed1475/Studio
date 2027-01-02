@@ -15,7 +15,7 @@ from scenes.actors import FACES, POSES, Actor, ball, mat  # noqa: E402
 
 LENS = 42
 # how much of the picture's height a shot covers, in metres of the character's own size, and how far above the head centre it looks: (tall picture, wide picture)
-FRAME = {"close_up": (1.30, 0.96, 0.0), "extreme_close_up": (0.62, 0.46, 0.0), "selfie_closeup": (1.22, 0.86, -0.06), "selfie_medium": (1.75, 1.25, -0.20), "medium": (1.8, 1.30, -0.22),
+FRAME = {"close_up": (1.30, 0.96, 0.0), "extreme_close_up": (0.62, 0.46, 0.0), "selfie_closeup": (1.48, 0.90, -0.10), "selfie_medium": (2.0, 1.30, -0.24), "medium": (1.8, 1.30, -0.22),
          "over_shoulder": (1.5, 1.1, -0.1), "two_shot": (2.9, 1.65, -0.35), "pov": (1.5, 1.05, -0.1), "tracking": (2.2, 1.5, -0.3), "push_in": (1.9, 1.35, -0.2), "pull_out": (1.5, 1.05, -0.1),
          "low_angle": (1.7, 1.2, -0.1), "high_angle": (1.9, 1.35, -0.2)}
 ANGLE = {"low_angle": -0.32, "high_angle": 0.42, "top_down": 1.2, "selfie_closeup": 0.10, "selfie_medium": 0.08}

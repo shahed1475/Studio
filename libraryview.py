@@ -29,6 +29,8 @@ def _web(url: object) -> str:
 
 def view(root: Path | None = None) -> dict:
     """The newest downloads, each with its files, licences and the credit lines to paste in a post."""
+    import myclips
+
     root = root or mediaagent.LIBRARY
     rows = []
     for folder in sorted((d for d in root.iterdir() if d.is_dir() and not d.is_symlink()), key=lambda d: d.name, reverse=True) if root.is_dir() else []:
@@ -38,11 +40,11 @@ def view(root: Path | None = None) -> dict:
         items = [{"file": str(i.get("file", "")), "title": str(i.get("title", ""))[:140], "page": _web(i.get("page")), "licence": str(i.get("licence", "")).replace("_", " "),
                   "credit": str(i.get("credit", "")), "kind": KINDS.get(Path(str(i.get("file", ""))).suffix.lower(), "").split("/")[0],
                   "here": file_path(folder.name, str(i.get("file", "")), root) is not None} for i in m["items"]]
-        rows.append({"id": folder.name, "task": str(m.get("task", ""))[:200], "made_at": str(m.get("made_at", "")), "items": items, "skipped": len(m.get("skipped") or []),
+        rows.append({"id": folder.name, "task": str(m.get("task", ""))[:200], "made_at": str(m.get("made_at", "")), "items": items, "mine": m.get("mine") is True, "skipped": len(m.get("skipped") or []),
                      "credits": "\n".join(dict.fromkeys(i["credit"] for i in items if i["credit"]))})
         if len(rows) >= NEWEST:
             break
-    return {"folder": "library", "rows": rows}
+    return {"folder": "library", "rows": rows, "reasons": [{"id": k, "label": v[0], "note": v[1]} for k, v in myclips.BASES.items()]}
 
 
 def file_path(folder: str, name: str, root: Path | None = None) -> Path | None:

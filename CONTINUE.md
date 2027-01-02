@@ -25,20 +25,21 @@ The owner said on 2 January 2027: do everything yourself without asking, design 
 - Autopilot for each channel (`channelauto.py`), off until switched on.
 - Backup voice on the PC (`localvoice.py`, Kokoro).
 - The PC's December commits, with the Buffer page (pull request 23).
+- 3D films and UGC from one idea, film explainer, one-command Postiz, US/UK/Europe settings (pull request 24).
+- Downloads page: clips by subject, films that are free to explain, saved files with credits (pull request 26). Not yet tried against the live libraries.
 
 ## In progress
 | What | Where | State |
 |---|---|---|
-| 3D films and UGC from one idea, film explainer, one-command Postiz, US/UK/Europe settings | branch `claude/stage-films`, pull request 24 | Code and tests done. Merge when its checks are green. |
-| Downloads page (Make > Downloads): clips and pictures by subject, films that are free to explain, saved files with credits; the guide for new films in `docs/FILMS.md` | branch `claude/download-page` | Code and tests done. Merge after pull request 24, when its checks are green. Not yet tried against the live libraries: the build machine cannot reach them. |
-| Sample movie "The Last Light" and the UGC sample | `examples/the-last-light.screenplay.json`, `examples/ugc-ad.screenplay.json` on that branch | The videos are not in git. Make them again with `python run.py stage FILE.json` (`pip install bpy` if Blender is missing; about 50 minutes for the movie on 4 cores). |
+| Your own clips: add them with a reason, explain a film with them (`myclips.py`, `clipexplain.py`); stronger movie explanation scripts | branch `claude/own-clips` | Code and tests done, a test Short was made from four clips. Merge when its checks are green. |
+| Sample movie "The Last Light" and the UGC sample | `examples/the-last-light.screenplay.json`, `examples/ugc-ad.screenplay.json` | The videos are not in git. Make them again with `python run.py stage FILE.json` (`pip install bpy` if Blender is missing; about 50 minutes for the movie on 4 cores). |
 | Pull requests 17 and 19 | other sessions' branches | Not this work. Leave them unless the owner asks. |
 
 ## What is next
-1. Merge pull request 24 when green.
-2. Look at the two sample videos frame by frame, fix what looks wrong, and show them to the owner. For the UGC one: a wider selfie framing (`FRAME` in `scenes/run_stage.py`), the lamp more visible, a brighter room.
+1. Merge `claude/own-clips` when green.
+2. The movie sample was sent to the owner. The UGC one has a wider framing and a brighter room now: check it and send it.
 3. Try Make > Downloads on the PC with a real subject and a real film.
-4. New films: topics such as "The ending of FILM NAME, explained" through the topic queue, in the safe format below. Look at the first one for any picture of the film itself.
+4. New films: the owner adds their own or permitted clips on Make > Downloads and presses Explain; or topics such as "The ending of FILM NAME, explained" through the topic queue, in the safe format below. Look at the first one for any picture of the film itself.
 5. Once the PC is updated, one real run there with the free keys: a Short, a documentary, a film explainer. Never tested anywhere yet: the real Postiz image, and the film explainer against the live Internet Archive.
 6. List the old videos in `output/` and `output_old/` on the PC. The owner wants them gone. Show the list and get a yes before deleting.
 7. More places for the 3D films (school, space, forest at night), HyperFrames title templates.
@@ -59,7 +60,7 @@ cd ~/studio
 git stash push -u -m "before update" -- reports
 STUDIO_VPS=local deploy/deploy.sh dry-run-first
 ```
-The stash keeps four report files that were never committed. Then open http://studio.localhost:8913. After pull request 24, `deploy/scheduler.sh` starts the free scheduler; the steps to connect accounts are in `docs/POSTING.md`. Keys are typed into Settings by the owner, never into a chat.
+The stash keeps four report files that were never committed. Then open http://studio.localhost:8913. `deploy/scheduler.sh` starts the free scheduler; the steps to connect accounts are in `docs/POSTING.md`. Keys are typed into Settings by the owner, never into a chat.
 
 ## How to work here
 - Branch from main, one pull request for each piece, full tests before a merge: `python -m pytest -q -n 4` (about 100 seconds; needs pytest-xdist).

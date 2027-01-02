@@ -8,6 +8,7 @@ All three are on **Make > New video**. Each one comes back as a draft on hold: y
 | A film of about two minutes | one sentence | `python run.py stage film "IDEA"` |
 | Your own screenplay | a file like `examples/the-last-light.screenplay.json` | `python run.py stage FILE.json` |
 | A classic film explained | its archive.org address | `python run.py film explain IDENTIFIER [--long]` |
+| A film explained with your own clips | **Make > Downloads** | `python run.py film mix "FILM NAME" YEAR SET [--long]` |
 
 ## 3D films and UGC (stage.py)
 One model request writes the screenplay; fixed rules check it. Everything after that runs on the PC and costs nothing: voices, mouths that follow the voice, Blender pictures, music, rain and sea. The characters are stylised, not real people. Nothing in the film belongs to anyone else.
@@ -31,7 +32,26 @@ Most movie explanation channels talk over clips of the film and cut them short s
 - On YouTube the film's owner can block a video or take its income, and three copyright strikes can close the channel. Giving credit, a disclaimer or owning the disc does not change that. [YouTube](https://support.google.com/youtube/answer/9783148)
 - YouTube pays for clips only with real criticism or commentary added, and not for mass-made recaps. [YouTube](https://support.google.com/youtube/answer/1311392)
 
-So for a new film: explain and judge it in your own words, over pictures you made or may use (3D scenes, maps, timelines, free photos). No clips, no film sound, no poster. In the studio, put a topic such as "The ending of FILM NAME, explained" in the topic queue and press **Documentary** or **Short**: it uses only pictures whose licence passes. This lowers the risk; it is not legal advice.
+So for a new film: explain and judge it in your own words, over pictures you made or may use (3D scenes, AI clips, maps, timelines, free photos). No clips of the film without permission, no film sound, no poster.
+
+### With your own clips (myclips.py, clipexplain.py)
+1. **Make > Downloads > Add your own clips**: choose files, say what each one shows, name the set and choose the reason: you made it, you made it with an AI tool, its owner gave permission (write down who), or it is free to use (paste the page that says so). There is no choice for a clip copied from a film or another channel.
+2. **Explain a film with your clips**: the film's name and year, tick one or more sets (downloaded free clips count too, at least 3 files), then **Short** or **4 minute video**.
+
+The writer gets your words about each clip and picks one for every line. The best pictures are shown, a clip used again goes on where it stopped, and no clip's sound is used. Permission and free-licence credits go in the description, and a video with an AI clip gets the AI label. Your reason is your word: the studio cannot check it.
+
+### Without clips
+Put a topic such as "The ending of FILM NAME, explained" in the topic queue and press **Documentary** or **Short**: it uses only pictures whose licence passes. This lowers the risk; it is not legal advice.
+
+## What the big explanation channels do (studied 2 January 2027)
+Cine Recaps BD (51 uploads) and recap videos with the most views since October. Used in the script rules (`filmexplain.story_rules`):
+
+- The first 35 seconds give a problem and what is at stake, then ask what happens. Only then the film is named.
+- They talk to "you", say a person's role with the name, remind you later who it was, and open each part with a question.
+- Titles sell the situation (a bank robbed without a weapon), not the film. Heists, prison breaks, spies and survival do best: 0.15 to 1.64 million views a video.
+- Long: 21 to 44 minutes, one about every 4 or 5 days, mostly older films even when the title says "latest".
+- What we do differently: a third of our lines judge and explain, which they leave out. That is what YouTube and the courts look for, and we do not show a film we may not use.
+- They do not say where their copies come from. Several descriptions say the footage belongs to others and claim fair use.
 
 ## Who it is for
 `config/audience.json` names the viewers (US, UK, Europe), the countries that are searched and the posting times.
